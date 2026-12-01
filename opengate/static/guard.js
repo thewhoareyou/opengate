@@ -9,6 +9,7 @@
     guest: document.getElementById("f-guest-id"),
     name: document.getElementById("f-visitor-name"),
     plate: document.getElementById("f-visitor-plate"),
+    email: document.getElementById("f-visitor-email"),
     override: document.getElementById("f-override"),
     hint: document.getElementById("selection-hint"),
   };
@@ -63,19 +64,24 @@
     fields.guest.value = item.guest_id || "";
     if (item.visitor_name) fields.name.value = item.visitor_name;
     if (item.plate) fields.plate.value = item.plate;
+    if (item.visitor_email && fields.email) fields.email.value = item.visitor_email;
     let hint = item.label + " — " + item.sublabel;
-    if (item.type === "guest" && item.authorized) hint += " ✓ pre-authorized";
-    if (item.type === "guest" && !item.authorized) hint += " — NOT currently authorized, override required";
+    if (item.denied) hint += "\n⛔ THIS VISITOR IS ON THE DENIED LIST";
+    else if (item.type === "guest" && item.authorized) hint += " ✓ pre-authorized";
+    else if (item.type === "guest" && !item.authorized) hint += " — NOT currently authorized, override required";
+    if (item.one_time) hint += "\nOne-time pass — will be consumed by this admission";
     if (item.unit_info) {
       const info = item.unit_info;
       if (info.secret_word) hint += "\nSecret word: " + info.secret_word;
       if (info.health_info) hint += "\nHealth info: " + info.health_info;
       if (info.emergency_contact) hint += "\nEmergency contact: " + info.emergency_contact;
+      if (info.pets) hint += "\nPets: " + info.pets;
+      if (info.resident_note) hint += "\nNote from resident: " + info.resident_note;
       if (info.directions) hint += "\nDirections: " + info.directions;
     }
     fields.hint.textContent = hint;
     fields.hint.style.whiteSpace = "pre-line";
-    fields.hint.className = item.authorized === false ? "flash flash-error" : "flash flash-info";
+    fields.hint.className = (item.authorized === false || item.denied) ? "flash flash-error" : "flash flash-info";
     if (item.authorized === false && fields.override) fields.override.checked = false;
     fields.name.focus();
   }

@@ -13,11 +13,16 @@
   <nav>
     {% if user.role == 'resident' %}
       <a href="/resident">Home</a>
-      <a href="/resident/guests">Guests</a>
-      <a href="/resident/vehicles">Vehicles</a>
-      <a href="/resident/history">History</a>
+      <a href="/resident/notifications">Notifications</a>
+      <a href="/resident/visitors/temporary">Temporary Visitors</a>
+      <a href="/resident/visitors/permanent">Permanent Visitors</a>
+      <a href="/resident/events">Events</a>
+      <a href="/resident/visitors/denied">Denied Visitors</a>
+      <a href="/resident/vehicles">My Vehicles</a>
+      <a href="/resident/information">My Information</a>
+      <a href="/resident/history">Access History</a>
       <a href="/resident/directory">Directory</a>
-      <a href="/resident/settings">Settings</a>
+      <a href="/resident/account">Account</a>
     {% elif user.role == 'guard' %}
       <a href="/guard">Check-in</a>
       <a href="/guard/scan">Scan pass</a>

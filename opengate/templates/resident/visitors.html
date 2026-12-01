@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ kind.capitalize() }} Visitors</h1>
+
+<div class="card">
+  <h2>Add new {{ kind }} visitor</h2>
+  {% if kind == 'denied' %}
+  <p class="muted small">Denied visitors are never admitted automatically. If one shows up, the guard
+     sees a warning and you're notified either way. Use for people who should never enter for your household.</p>
+  {% endif %}
+  <form method="post" action="/resident/visitors/add">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <input type="hidden" name="kind" value="{{ kind }}">
+    <div class="grid2">
+      <div>
+        <label>Name</label>
+        <input type="text" name="name" required placeholder="e.g. Jamie Rivera">
+        {% if pass_types %}
+        <label>Pass type</label>
+        <select name="pass_type_id">
+          <option value="">— none —</option>
+          {% for pt in pass_types %}<option value="{{ pt.id }}">{{ pt.name }}</option>{% endfor %}
+        </select>
+        {% endif %}
+        {% if kind == 'temporary' %}
+        <div class="grid2">
+          <div><label>Start date</label><input type="datetime-local" name="valid_from"></div>
+          <div><label>End date</label><input type="datetime-local" name="valid_until"></div>
+        </div>
+        <label style="margin-top:0.5rem">
+          <input type="checkbox" name="one_time" value="yes" style="width:auto">
+          One time entry — consumed on first admission (deliveries, one-off vendors)
+        </label>
+        {% endif %}
+        {% if kind != 'denied' %}
+        <div class="grid2">
+          <div><label>Start time (optional)</label><input type="time" name="start_time"></div>
+          <div><label>End time (optional)</label><input type="time" name="end_time"></div>
+        </div>
+        <label>Visit days</label>
+        <div class="days-row">
+          {% for d in weekday_fields %}
+          <label style="display:inline-block;margin-right:0.7rem">
+            <input type="checkbox" name="day_{{ d }}" checked style="width:auto"> {{ d.capitalize() }}
+          </label>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+      <div>
+        <label>Vehicle plate # (optional)</label>
+        <input type="text" name="plate">
+        {% if kind != 'denied' %}
+        <label>Driver license # (optional)</label>
+        <input type="text" name="license_number">
+        <label>Visitor e-mail (optional — receives e-passes)</label>
+        <input type="email" name="visitor_email">
+        <label>
+          <input type="checkbox" name="notify" value="yes" checked style="width:auto">
+          Notify me when this visitor is admitted
+        </label>
+        {% endif %}
+        <label>Notes (optional)</label>
+        <input type="text" name="notes" placeholder="e.g. housekeeper, Tuesdays only">
+      </div>
+    </div>
+    <div style="margin-top:0.9rem"><button type="submit">Add {{ kind }} visitor</button></div>
+  </form>
+</div>
+
+<div class="card">
+  {% if guests %}
+  <table>
+    <tr><th>Name</th><th>Window</th><th>Details</th><th>Status</th><th></th></tr>
+    {% for g in guests %}
+    <tr>
+      <td><strong>{{ g.name }}</strong>{% if g.pass_type %}<br><span class="pill pill-muted">{{ g.pass_type.name }}</span>{% endif %}</td>
+      <td class="small muted">
+        {% if kind == 'permanent' %}Always
+        {% elif g.valid_from or g.valid_until %}
+          {{ g.valid_from.strftime('%b %d') if g.valid_from else 'now' }} → {{ g.valid_until.strftime('%b %d %H:%M') if g.valid_until else 'open-ended' }}
+        {% else %}Any time{% endif %}
+        {% if g.start_time and g.end_time %}<br>{{ g.start_time.strftime('%H:%M') }}–{{ g.end_time.strftime('%H:%M') }}{% endif %}
+        {% if g.days_mask and g.days_mask != '1111111' %}<br>{% for on in g.days_mask %}{% if on == '1' %}{{ weekday_fields[loop.index0].capitalize() }} {% endif %}{% endfor %}{% endif %}
+      </td>
+      <td class="small muted">
+        {% if g.plate %}{{ g.plate }} {% endif %}
+        {% if g.one_time %}<span class="pill pill-warn">one-time</span>{% endif %}
+        {% if not g.notify %}<span class="pill pill-muted">muted</span>{% endif %}
+        {% if g.notes %}<br>{{ g.notes }}{% endif %}
+      </td>
+      <td>
+        {% if not g.active %}<span class="pill pill-muted">inactive</span>
+        {% elif kind == 'denied' %}<span class="pill pill-bad">denied</span>
+        {% elif g.one_time and g.used_at %}<span class="pill pill-muted">used {{ g.used_at.strftime('%b %d') }}</span>
+        {% elif g.is_authorized_now(now) %}<span class="pill pill-ok">authorized</span>
+        {% else %}<span class="pill pill-warn">not in window</span>{% endif %}
+      </td>
+      <td class="right actions">
+        <form class="inline" method="post" action="/resident/visitors/{{ g.id }}/toggle">
+          <input type="hidden" name="_csrf" value="{{ csrf }}">
+          <button type="submit" class="small secondary">{{ 'Deactivate' if g.active else 'Reactivate' }}</button>
+        </form>
+        <form class="inline" method="post" action="/resident/visitors/{{ g.id }}/delete"
+              onsubmit="return confirm('Remove {{ g.name }}?')">
+          <input type="hidden" name="_csrf" value="{{ csrf }}">
+          <button type="submit" class="small danger">Delete</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No {{ kind }} visitors yet.</p>{% endif %}
+</div>
+{% endblock %}

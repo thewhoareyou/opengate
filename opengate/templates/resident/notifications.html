@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Notifications</h1>
+<div class="card">
+  {% if visits %}
+  <table>
+    {% for v in visits %}
+    <tr>
+      <td>
+        {% if v.decision == 'admitted' %}
+        <strong>{{ v.visitor_name }}</strong> was admitted at the gate
+        {% else %}
+        <strong>{{ v.visitor_name }}</strong> was <span class="pill pill-bad">denied</span> at the gate
+        {% endif %}
+        {% if v.guest and v.guest.is_denied %} <span class="pill pill-bad">denied-list visitor</span>{% endif %}
+      </td>
+      <td class="right muted small">{{ v.ts.strftime('%b %d, %Y %H:%M') }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p class="muted small">Most recent {{ visits|length }} gate events for your household.</p>
+  {% else %}<p class="muted">No notifications yet — gate activity for your household appears here.</p>{% endif %}
+</div>
+{% endblock %}

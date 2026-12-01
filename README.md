@@ -14,7 +14,13 @@ stop paying the subscription.
 | | Gatekey | OpenGate |
 |---|---|---|
 | Cost | from $195/mo + $20/mo scanning add-on | $0 software; $0–6/mo hosting |
-| Resident interface (guest lists, vehicles, history, notifications) | yes | yes |
+| Resident interface (guest lists, vehicles, history, notifications) | yes | yes — same structure & terminology, zero relearning |
+| Recurring visitors (day-of-week + time-of-day windows) | yes | yes |
+| One-time passes (deliveries, one-off vendors) | yes | yes — consumed on admission |
+| Events with guest lists | yes | yes — paste-import names, no per-guest typing |
+| Denied visitors list | yes | yes — guard sees a warning, resident notified either way |
+| E-passes emailed to visitors | yes | yes — QR + code, any smartphone |
+| Guards add visitors at the gate | yes | yes — "gate-added", valid until end of day, fully logged |
 | Guard interface (instant search, admit/deny, print passes) | yes | yes |
 | Pass scanning | +$20/mo | included (any $25 USB scanner, or type the code) |
 | Admin (users, pass types, reports, exports) | yes | yes |
@@ -76,9 +82,11 @@ accounts in minutes.
 
 ## How the pieces fit
 
-- **Residents** (`/resident`) manage their own guest list (permanent or
-  date-windowed), vehicles, notification prefs, and see every entry for their unit.
-  Changes are visible to the guard instantly — no phone calls to the gate.
+- **Residents** (`/resident`) manage visitors the way Gatekey taught them:
+  Temporary / Permanent / Events / Denied lists, recurring day-of-week and
+  time-of-day windows, one-time passes for deliveries, per-visitor notification
+  muting, household info (secret word, pets, health, guard notes), vehicles,
+  access history. Changes are visible to the guard instantly.
 - **Guards** (`/guard`) get a single search box matching guests, residents,
   units, and plates. Pre-authorized guests admit in two clicks; anyone else
   requires an explicit, logged **override**. Optionally prints a pass with a QR
@@ -125,6 +133,9 @@ Each version converts to the MIT license four years after its release. See
 
 - Camera-based pass scanning in the browser (currently: scanner hardware or typing)
 - Kiosk mode (self-service visitor tablet)
+- Multiple household contacts with per-visitor routing (we offer per-visitor mute + per-resident prefs instead)
+- Granular per-resident permissions & community-level feature lockdowns
+- Household sub-accounts with relation labels (use separate full accounts today)
 - Telephone entry integration (e.g. Twilio "dial 9 to open") — costs money, needs hardware analysis
 - Native mobile apps, license imaging, RFID integration, guard photo capture
 - Multi-community support for guard companies

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ event.name }}</h1>
+<p class="muted">
+  {{ event.valid_from.strftime('%A, %b %d %H:%M') if event.valid_from else 'any time' }} →
+  {{ event.valid_until.strftime('%b %d %H:%M') if event.valid_until else 'open-ended' }}
+  {% if event.is_active_now(now) %} · <span class="pill pill-ok">active now</span>{% endif %}
+</p>
+
+<div class="card">
+  <h2>Add guests — one name per line</h2>
+  <form method="post" action="/resident/events/{{ event.id }}/guests/add">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <textarea name="guest_names" style="min-height:6rem" placeholder="Jamie Rivera&#10;Sam Carter"></textarea>
+    <div style="margin-top:0.7rem"><button type="submit">Add guests</button></div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Guest list ({{ guests | length }})</h2>
+  {% if guests %}
+  <table>
+    <tr><th>Name</th><th>Status</th><th></th></tr>
+    {% for g in guests %}
+    <tr>
+      <td><strong>{{ g.name }}</strong></td>
+      <td>{% if g.is_authorized_now(now) %}<span class="pill pill-ok">authorized</span>
+          {% else %}<span class="pill pill-warn">not in window</span>{% endif %}</td>
+      <td class="right">
+        <form class="inline" method="post" action="/resident/visitors/{{ g.id }}/delete"
+              onsubmit="return confirm('Remove {{ g.name }}?')">
+          <input type="hidden" name="_csrf" value="{{ csrf }}">
+          <button type="submit" class="small danger">Remove</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No guests yet.</p>{% endif %}
+  <div style="margin-top:1rem"><a class="btn secondary" href="/resident/events">Back to events</a></div>
+</div>
+{% endblock %}
