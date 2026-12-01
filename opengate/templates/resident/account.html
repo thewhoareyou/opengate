@@ -156,7 +156,7 @@
         const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
         const hint = setTimeout(() => {
           status.innerHTML = standalone
-            ? "No prompt? Installed Android apps manage this themselves: open <strong>Android Settings → Apps → {{ community_name }} → Notifications → allow</strong>. Then come back and tap the button again."
+            ? "No prompt? Installed Android apps manage this themselves: open <strong>Android Settings → Apps → {{ community_name }} → Notifications → allow</strong>, then fully close this app (swipe it away in recents) and reopen it — Android only applies the change on relaunch. Then tap the button again."
             : "No prompt? Check the browser's site settings for this page (lock icon in the address bar → Permissions → Notifications), then tap the button again.";
         }, 4500);
         try {
@@ -166,7 +166,7 @@
         }
       }
       if (perm !== "granted") {
-        status.innerHTML = "Notification permission is not granted. On Android: <strong>Settings → Apps → this app → Notifications → allow</strong>, then tap the button again — the rest of the setup picks up automatically.";
+        status.innerHTML = "Notification permission is not granted. On Android: <strong>Settings → Apps → this app → Notifications → allow</strong>, then fully close and reopen this app and tap the button again — the rest of the setup picks up automatically.";
         return;
       }
       status.textContent = "Step 3 of 4: subscribing with the push service…";
