@@ -71,8 +71,12 @@ def test_send_webpush_counts_and_prunes(client, monkeypatch):
     class FakeResponse:
         status_code = 410
 
-    def fake_webpush(subscription_info, data, vapid_private_key, vapid_claims):
+    def fake_webpush(subscription_info, data, vapid_private_key, vapid_claims, **kwargs):
         calls.append(subscription_info["endpoint"])
+        # regression guard: pywebpush defaults to TTL 0 ("deliver now or discard"),
+        # which silently drops pushes to dozing phones — sends must override it
+        assert kwargs.get("ttl", 0) >= 300, "push TTL must allow brief unreachability"
+        assert kwargs.get("headers", {}).get("Urgency") == "high", "gate alerts are time-critical"
         if "dead" in subscription_info["endpoint"]:
             raise pywebpush.WebPushException("gone", response=FakeResponse())
 
