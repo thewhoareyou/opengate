@@ -85,6 +85,7 @@ def search(
                 "type": "resident",
                 "unit_id": r.unit_id,
                 "visitor_name": "",
+                "photo_url": f"/photos/{r.id}" if r.photo_filename else "",
                 "label": r.display_name,
                 "sublabel": f"resident, {r.unit.label if r.unit else ''}",
                 "authorized": True,

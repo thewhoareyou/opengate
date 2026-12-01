@@ -75,6 +75,13 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(default=localnow)
 
     call_in_pin: Mapped[Optional[str]] = mapped_column(String(20))  # phone verification PIN
+    must_change_password: Mapped[bool] = mapped_column(default=False)  # one-time temp passwords
+    photo_filename: Mapped[Optional[str]] = mapped_column(String(200))  # resident photo for guard verification
+    relation: Mapped[Optional[str]] = mapped_column(String(60))  # "spouse", "child" — additional residents
+    # JSON dict of permission flags for additional residents; None = full access.
+    # Keys: manage_visitors, manage_vehicles, manage_info, manage_contacts,
+    #       manage_household, view_history
+    permissions: Mapped[Optional[str]] = mapped_column(Text)
 
     # Notification preferences (residents)
     notify_email: Mapped[bool] = mapped_column(default=True)
@@ -94,6 +101,17 @@ class User(Base):
     @property
     def is_resident(self) -> bool:
         return self.role == ROLE_RESIDENT
+
+    def can(self, permission: str) -> bool:
+        """Granular permission check for additional residents. None = full access."""
+        if not self.permissions:
+            return True
+        import json
+
+        try:
+            return bool(json.loads(self.permissions).get(permission, False))
+        except (ValueError, AttributeError):
+            return True
 
 
 class Vehicle(Base):
@@ -169,6 +187,8 @@ class Guest(Base):
     license_number: Mapped[Optional[str]] = mapped_column(String(40))
     visitor_email: Mapped[Optional[str]] = mapped_column(String(200))  # receives e-passes
     notify: Mapped[bool] = mapped_column(default=True)  # mute recurring visitors
+    # JSON list of Contact ids to notify on arrival; empty/null = household default routing
+    notify_contact_ids: Mapped[Optional[str]] = mapped_column(Text)
     notes: Mapped[Optional[str]] = mapped_column(Text)
     active: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(default=localnow)
@@ -212,6 +232,39 @@ class Guest(Base):
         if self.valid_until and now > self.valid_until:
             return False
         return True
+
+
+class Contact(Base):
+    """An additional household contact method (Gatekey's "My Contacts").
+
+    Email contacts can receive per-visitor arrival notifications; phone
+    numbers are stored for guard reference (no SMS channel exists).
+    """
+
+    __tablename__ = "contacts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    unit_id: Mapped[int] = mapped_column(ForeignKey("units.id"), index=True)
+    label: Mapped[str] = mapped_column(String(80))  # "Pat's mobile"
+    kind: Mapped[str] = mapped_column(String(10), default="mobile")  # mobile / landline / email
+    value: Mapped[str] = mapped_column(String(200))
+    is_primary: Mapped[bool] = mapped_column(default=False)
+    active: Mapped[bool] = mapped_column(default=True)
+
+    unit: Mapped[Unit] = relationship()
+
+
+class CommunitySettings(Base):
+    """Single-row key/value store for community-wide feature lockdowns.
+
+    Keys (values '1'/'0'): residents_edit_vehicles, residents_edit_visitors,
+    residents_edit_info — all default to enabled when absent.
+    """
+
+    __tablename__ = "community_settings"
+
+    key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    value: Mapped[str] = mapped_column(String(200), default="")
 
 
 class PassType(Base):

@@ -1,0 +1,65 @@
+<div class="grid2">
+  <div>
+    <label>Name</label>
+    <input type="text" name="name" required placeholder="e.g. Jamie Rivera" value="{{ g.name if g else '' }}">
+    {% if pass_types %}
+    <label>Pass type</label>
+    <select name="pass_type_id">
+      <option value="">— none —</option>
+      {% for pt in pass_types %}<option value="{{ pt.id }}" {% if g and g.pass_type_id == pt.id %}selected{% endif %}>{{ pt.name }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    {% if kind == 'temporary' %}
+    <div class="grid2">
+      <div><label>Start date</label><input type="datetime-local" name="valid_from" value="{{ g.valid_from.strftime('%Y-%m-%dT%H:%M') if g and g.valid_from else '' }}"></div>
+      <div><label>End date</label><input type="datetime-local" name="valid_until" value="{{ g.valid_until.strftime('%Y-%m-%dT%H:%M') if g and g.valid_until else '' }}"></div>
+    </div>
+    <label style="margin-top:0.5rem">
+      <input type="checkbox" name="one_time" value="yes" style="width:auto" {% if g and g.one_time %}checked{% endif %}>
+      One time entry — consumed on first admission (deliveries, one-off vendors)
+    </label>
+    {% endif %}
+    {% if kind != 'denied' %}
+    <div class="grid2">
+      <div><label>Start time (optional)</label><input type="time" name="start_time" value="{{ g.start_time.strftime('%H:%M') if g and g.start_time else '' }}"></div>
+      <div><label>End time (optional)</label><input type="time" name="end_time" value="{{ g.end_time.strftime('%H:%M') if g and g.end_time else '' }}"></div>
+    </div>
+    <label>Visit days</label>
+    <div class="days-row">
+      {% for d in weekday_fields %}
+      <label style="display:inline-block;margin-right:0.7rem">
+        <input type="checkbox" name="day_{{ d }}" style="width:auto"
+          {% if not g or not g.days_mask or g.days_mask[loop.index0] == '1' %}checked{% endif %}> {{ d.capitalize() }}
+      </label>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  <div>
+    <label>Vehicle plate # (optional)</label>
+    <input type="text" name="plate" value="{{ g.plate if g and g.plate else '' }}">
+    {% if kind != 'denied' %}
+    <label>Driver license # (optional)</label>
+    <input type="text" name="license_number" value="{{ g.license_number if g and g.license_number else '' }}">
+    <label>Visitor e-mail (optional — receives e-passes)</label>
+    <input type="email" name="visitor_email" value="{{ g.visitor_email if g and g.visitor_email else '' }}">
+    <label>
+      <input type="checkbox" name="notify" value="yes" style="width:auto" {% if not g or g.notify %}checked{% endif %}>
+      Notify me when this visitor is admitted
+    </label>
+    {% endif %}
+    {% if email_contacts %}
+    <label>Arrival notifications go to</label>
+    {% for c in email_contacts %}
+    <label style="margin-top:0.2rem">
+      <input type="checkbox" name="contact_{{ c.id }}" style="width:auto"
+        {% if g and selected_contact_ids and c.id in selected_contact_ids %}checked{% endif %}>
+      {{ c.label }} ({{ c.value }})
+    </label>
+    {% endfor %}
+    <p class="muted small" style="margin:0.2rem 0 0.5rem">None checked = household default. Phone contacts can't be notified — no text messaging in OpenGate.</p>
+    {% endif %}
+    <label>Notes (optional)</label>
+    <input type="text" name="notes" placeholder="e.g. housekeeper, Tuesdays only" value="{{ g.notes if g and g.notes else '' }}">
+  </div>
+</div>

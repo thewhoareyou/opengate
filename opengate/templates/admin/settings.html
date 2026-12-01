@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Community Settings</h1>
+<div class="card">
+  <h2>Resident feature lockdowns</h2>
+  <p class="muted small">Uncheck a feature to disable it for residents — matching what your community
+     may have enforced on Gatekey. Admins and guards are unaffected.</p>
+  <form method="post" action="/admin/settings">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <label>
+      <input type="checkbox" name="residents_edit_vehicles" style="width:auto" {% if flags.residents_edit_vehicles %}checked{% endif %}>
+      Residents may add and remove vehicles
+    </label>
+    <label>
+      <input type="checkbox" name="residents_edit_visitors" style="width:auto" {% if flags.residents_edit_visitors %}checked{% endif %}>
+      Residents may add and edit visitors and events
+    </label>
+    <label>
+      <input type="checkbox" name="residents_edit_info" style="width:auto" {% if flags.residents_edit_info %}checked{% endif %}>
+      Residents may edit household information (secret word, pets, health, notes)
+    </label>
+    <div style="margin-top:0.9rem"><button type="submit">Save settings</button></div>
+  </form>
+</div>
+{% endblock %}

@@ -80,7 +80,18 @@
       if (info.directions) hint += "\nDirections: " + info.directions;
       if (info.call_in_pins && info.call_in_pins.length) hint += "\nCall-in PIN: " + info.call_in_pins.join(", ");
     }
-    fields.hint.textContent = hint;
+    // resident photo, when on file, renders above the text hints for visual verification
+    if (item.photo_url) {
+      hint = hint ? hint : "";
+      const img = document.createElement("img");
+      img.src = item.photo_url;
+      img.alt = "resident photo";
+      img.style.cssText = "max-width:110px;border-radius:8px;display:block;margin-bottom:0.5rem;";
+      fields.hint.replaceChildren(img);
+      fields.hint.appendChild(document.createTextNode(hint));
+    } else {
+      fields.hint.textContent = hint;
+    }
     fields.hint.style.whiteSpace = "pre-line";
     fields.hint.className = (item.authorized === false || item.denied) ? "flash flash-error" : "flash flash-info";
     if (item.authorized === false && fields.override) fields.override.checked = false;

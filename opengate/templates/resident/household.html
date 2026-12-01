@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Additional Residents</h1>
+
+{% if generated %}
+<div class="card" style="border-color: var(--accent);">
+  <h2>One-time password for {{ generated.username }}</h2>
+  <p>Share this with them now — it is shown only once, and they will be asked to choose their own password at first sign-in:</p>
+  <p style="font-family: monospace; font-size: 1.2rem;"><strong>{{ generated.password }}</strong></p>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Add household member</h2>
+  <p class="muted small">Members get their own sign-in. Permissions below control what they can do;
+     unchecked boxes mean that feature is unavailable to them.</p>
+  <form method="post" action="/resident/household/add">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <div class="grid2">
+      <div>
+        <label>Username</label>
+        <input type="text" name="username" required placeholder="e.g. alexsmith">
+        <label>Full name</label>
+        <input type="text" name="display_name" required placeholder="e.g. Alex Smith">
+        <label>Relation (optional)</label>
+        <input type="text" name="relation" placeholder="spouse, child, parent…">
+        <label>Email (optional)</label>
+        <input type="email" name="email">
+      </div>
+      <div>
+        <label>Permissions</label>
+        {% for key, label in permissions %}
+        <label style="margin-top:0.25rem">
+          <input type="checkbox" name="perm_{{ key }}" checked style="width:auto"> {{ label }}
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+    <div style="margin-top:0.9rem"><button type="submit">Add member</button></div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Household members</h2>
+  {% for m in members %}
+  <div style="border-bottom: 1px solid var(--line); padding: 0.8rem 0;">
+    <strong>{{ m.display_name }}</strong>
+    {% if m.relation %}<span class="pill pill-muted">{{ m.relation }}</span>{% endif %}
+    {% if m.id == user.id %}<span class="pill pill-ok">you — full access</span>{% endif %}
+    {% if not m.active %}<span class="pill pill-bad">deactivated</span>{% endif %}
+    <span class="muted small">{{ m.username }}</span>
+    {% if m.id != user.id %}
+    <form method="post" action="/resident/household/{{ m.id }}/permissions" style="margin-top:0.5rem">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      <div style="display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; align-items: center;">
+        {% for key, label in permissions %}
+        <label style="margin:0; font-size:0.85rem;">
+          <input type="checkbox" name="perm_{{ key }}" style="width:auto"
+            {% if m.can(key) %}checked{% endif %}> {{ label }}
+        </label>
+        {% endfor %}
+        <button type="submit" class="small">Save permissions</button>
+      </div>
+    </form>
+    <form class="inline" method="post" action="/resident/household/{{ m.id }}/toggle" style="margin-top:0.4rem">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      <button type="submit" class="small {{ 'danger' if m.active else 'secondary' }}">{{ 'Deactivate' if m.active else 'Reactivate' }}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

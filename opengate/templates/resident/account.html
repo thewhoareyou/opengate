@@ -3,6 +3,20 @@
 <h1>Account</h1>
 
 <div class="card">
+  <h2>Resident photo</h2>
+  {% if user.photo_filename %}
+  <img src="/photos/{{ user.id }}" alt="your photo" style="max-width: 140px; border-radius: 8px; display:block; margin-bottom: 0.6rem;">
+  {% else %}
+  <p class="muted small">No photo yet. The guard can use it to verify you at the gate.</p>
+  {% endif %}
+  <form method="post" action="/resident/account/photo" enctype="multipart/form-data">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required>
+    <button type="submit" class="small">Upload photo</button>
+  </form>
+</div>
+
+<div class="card">
   <h2>Account details</h2>
   <table>
     <tr><th>Address</th><td>{{ user.unit.label if user.unit else '—' }}</td></tr>

@@ -2,6 +2,9 @@
 {% block content %}
 <h1>{{ kind.capitalize() }} Visitors</h1>
 
+{% if edit_locked %}
+<div class="card"><p class="muted">Adding/editing visitors has been disabled by your community.</p></div>
+{% else %}
 <div class="card">
   <h2>Add new {{ kind }} visitor</h2>
   {% if kind == 'denied' %}
@@ -11,62 +14,11 @@
   <form method="post" action="/resident/visitors/add">
     <input type="hidden" name="_csrf" value="{{ csrf }}">
     <input type="hidden" name="kind" value="{{ kind }}">
-    <div class="grid2">
-      <div>
-        <label>Name</label>
-        <input type="text" name="name" required placeholder="e.g. Jamie Rivera">
-        {% if pass_types %}
-        <label>Pass type</label>
-        <select name="pass_type_id">
-          <option value="">— none —</option>
-          {% for pt in pass_types %}<option value="{{ pt.id }}">{{ pt.name }}</option>{% endfor %}
-        </select>
-        {% endif %}
-        {% if kind == 'temporary' %}
-        <div class="grid2">
-          <div><label>Start date</label><input type="datetime-local" name="valid_from"></div>
-          <div><label>End date</label><input type="datetime-local" name="valid_until"></div>
-        </div>
-        <label style="margin-top:0.5rem">
-          <input type="checkbox" name="one_time" value="yes" style="width:auto">
-          One time entry — consumed on first admission (deliveries, one-off vendors)
-        </label>
-        {% endif %}
-        {% if kind != 'denied' %}
-        <div class="grid2">
-          <div><label>Start time (optional)</label><input type="time" name="start_time"></div>
-          <div><label>End time (optional)</label><input type="time" name="end_time"></div>
-        </div>
-        <label>Visit days</label>
-        <div class="days-row">
-          {% for d in weekday_fields %}
-          <label style="display:inline-block;margin-right:0.7rem">
-            <input type="checkbox" name="day_{{ d }}" checked style="width:auto"> {{ d.capitalize() }}
-          </label>
-          {% endfor %}
-        </div>
-        {% endif %}
-      </div>
-      <div>
-        <label>Vehicle plate # (optional)</label>
-        <input type="text" name="plate">
-        {% if kind != 'denied' %}
-        <label>Driver license # (optional)</label>
-        <input type="text" name="license_number">
-        <label>Visitor e-mail (optional — receives e-passes)</label>
-        <input type="email" name="visitor_email">
-        <label>
-          <input type="checkbox" name="notify" value="yes" checked style="width:auto">
-          Notify me when this visitor is admitted
-        </label>
-        {% endif %}
-        <label>Notes (optional)</label>
-        <input type="text" name="notes" placeholder="e.g. housekeeper, Tuesdays only">
-      </div>
-    </div>
+    {% include "resident/visitor_form.html" %}
     <div style="margin-top:0.9rem"><button type="submit">Add {{ kind }} visitor</button></div>
   </form>
 </div>
+{% endif %}
 
 <div class="card">
   {% if guests %}
@@ -97,6 +49,13 @@
         {% else %}<span class="pill pill-warn">not in window</span>{% endif %}
       </td>
       <td class="right actions">
+        <a class="btn small secondary" href="/resident/visitors/{{ g.id }}/edit">Edit</a>
+        {% if kind != 'denied' %}
+        <form class="inline" method="post" action="/resident/visitors/{{ g.id }}/send-pass">
+          <input type="hidden" name="_csrf" value="{{ csrf }}">
+          <button type="submit" class="small" title="Email an e-pass to the visitor (needs visitor email)">E-pass</button>
+        </form>
+        {% endif %}
         <form class="inline" method="post" action="/resident/visitors/{{ g.id }}/toggle">
           <input type="hidden" name="_csrf" value="{{ csrf }}">
           <button type="submit" class="small secondary">{{ 'Deactivate' if g.active else 'Reactivate' }}</button>

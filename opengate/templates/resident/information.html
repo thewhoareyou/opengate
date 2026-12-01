@@ -4,9 +4,13 @@
 <p class="muted">Everything on this page is visible to the guard when someone arrives for your household.
    It helps them verify callers and handle your gate correctly.</p>
 
+{% if edit_locked %}
+<div class="card"><p class="muted">Editing household information has been disabled by your community.</p></div>
+{% endif %}
 <div class="card">
   <form method="post" action="/resident/information">
     <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <fieldset {% if edit_locked %}disabled{% endif %} style="border:none;padding:0;margin:0">
     <div class="grid2">
       <div>
         <label>Secret word</label>
@@ -27,7 +31,8 @@
         <textarea name="resident_note" placeholder="e.g. please call before admitting anyone unexpected">{{ user.unit.resident_note or '' }}</textarea>
       </div>
     </div>
-    <div style="margin-top:0.9rem"><button type="submit">Save information</button></div>
+    {% if not edit_locked %}<div style="margin-top:0.9rem"><button type="submit">Save information</button></div>{% endif %}
+    </fieldset>
   </form>
 </div>
 {% endblock %}

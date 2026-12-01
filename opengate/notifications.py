@@ -62,6 +62,8 @@ def notify_arrival(visit_id: int) -> None:
     Runs as a background task and opens its own session — request-scoped
     sessions are closed by the time background tasks execute.
     """
+    from sqlalchemy import select
+
     from .db import SessionLocal  # deferred: circular import safety
 
     with SessionLocal() as db:
@@ -101,6 +103,27 @@ def notify_arrival(visit_id: int) -> None:
         )
     if plate:
         body += f"Vehicle plate: {plate}\n"
+    # per-visitor contact routing overrides household default when configured
+    override_emails: list[str] = []
+    if guest and guest.notify_contact_ids:
+        import json as _json
+
+        from .models import Contact as _Contact
+        try:
+            ids = [int(i) for i in _json.loads(guest.notify_contact_ids)]
+        except (ValueError, TypeError):
+            ids = []
+        if ids:
+            with SessionLocal() as db:
+                contacts = db.scalars(
+                    select(_Contact).where(_Contact.id.in_(ids), _Contact.active, _Contact.kind == "email")
+                ).all()
+                override_emails = [c.value for c in contacts]
+
+    if override_emails:
+        for email in override_emails:
+            send_email(email, subject, body)
+        return
     for resident in residents:
         if resident.notify_email and resident.email:
             send_email(resident.email, subject, body)

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Edit {{ kind }} visitor</h1>
+<div class="card">
+  <form method="post" action="/resident/visitors/{{ g.id }}/edit">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    {% include "resident/visitor_form.html" %}
+    <div style="margin-top:0.9rem">
+      <button type="submit">Save changes</button>
+      <a class="btn secondary" href="/resident/visitors/{{ kind }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

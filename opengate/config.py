@@ -20,6 +20,10 @@ def _bool(name: str, default: bool = False) -> bool:
 class Settings:
     def __init__(self) -> None:
         self.db_path = os.environ.get("OPENGATE_DB_PATH", str(BASE_DIR / "opengate.db"))
+        # resident photos live beside the database — one data directory to back up
+        self.photos_dir = os.environ.get(
+            "OPENGATE_PHOTOS_DIR", str(Path(self.db_path).resolve().parent / "photos")
+        )
         self.secret_key = os.environ.get("OPENGATE_SECRET_KEY", "")
         if not self.secret_key:
             if _bool("OPENGATE_DEV_MODE", False):

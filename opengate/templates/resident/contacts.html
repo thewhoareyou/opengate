@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>My Contacts</h1>
+
+<div class="card">
+  <h2>Add contact</h2>
+  <p class="muted small">Email contacts can receive per-visitor arrival notifications. Phone numbers are
+     stored for guard reference — OpenGate has no text messaging.</p>
+  <form method="post" action="/resident/contacts/add">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <div class="grid2">
+      <div>
+        <label>Label</label>
+        <input type="text" name="label" required placeholder="e.g. Pat's mobile">
+        <label>Type</label>
+        <select name="kind">
+          <option value="mobile">Mobile phone</option>
+          <option value="landline">Landline</option>
+          <option value="email">Email</option>
+        </select>
+      </div>
+      <div>
+        <label>Number / address</label>
+        <input type="text" name="value" required placeholder="555-0100 or pat@example.com">
+        <label style="margin-top:0.7rem">
+          <input type="checkbox" name="is_primary" style="width:auto"> Primary contact
+        </label>
+      </div>
+    </div>
+    <div style="margin-top:0.9rem"><button type="submit">Add contact</button></div>
+  </form>
+</div>
+
+<div class="card">
+  {% if contacts %}
+  <table>
+    <tr><th>Label</th><th>Type</th><th>Value</th><th></th><th></th></tr>
+    {% for c in contacts %}
+    <tr>
+      <td><strong>{{ c.label }}</strong></td>
+      <td class="small muted">{{ c.kind }}</td>
+      <td>{{ c.value }}</td>
+      <td>{% if c.is_primary %}<span class="pill pill-ok">primary</span>{% endif %}</td>
+      <td class="right">
+        <form class="inline" method="post" action="/resident/contacts/{{ c.id }}/delete"
+              onsubmit="return confirm('Remove {{ c.label }}?')">
+          <input type="hidden" name="_csrf" value="{{ csrf }}">
+          <button type="submit" class="small danger">Delete</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No contacts yet.</p>{% endif %}
+</div>
+{% endblock %}

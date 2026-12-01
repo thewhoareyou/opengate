@@ -74,6 +74,9 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> Optiona
     return user
 
 
+_PASSWORD_CHANGE_EXEMPT = ("/change-password", "/logout")
+
+
 def require_user(
     request: Request,
     user: Optional[User] = Depends(get_current_user),
@@ -81,6 +84,9 @@ def require_user(
     """Any logged-in user. Raises a redirect exception for HTML flows."""
     if not user:
         raise HTTPException(status_code=303, headers={"Location": f"/login?next={request.url.path}"})
+    # One-time generated passwords must be replaced before anything else is usable
+    if user.must_change_password and not request.url.path.startswith(_PASSWORD_CHANGE_EXEMPT):
+        raise HTTPException(status_code=303, headers={"Location": "/change-password"})
     return user
 
 
