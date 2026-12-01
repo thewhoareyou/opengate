@@ -48,6 +48,7 @@
         <details style="margin-top:0.4rem">
           <summary class="muted small" style="cursor:pointer">Push diagnostics (for support)</summary>
           <pre id="push-diag-out" class="muted small" style="white-space:pre-wrap; margin:0.4rem 0 0">reading…</pre>
+          <button type="button" id="push-local-test" class="small secondary" style="margin-top:0.4rem">Show a local test notification (no server)</button>
         </details>
       </div>
       <details style="margin-top:0.5rem">
@@ -108,6 +109,35 @@
     status.innerHTML = "<strong>iPhone/iPad:</strong> first install the app — Share button → \u201cAdd to Home Screen\u201d — then open it from your home screen and return here to enable notifications.";
   }
 
+  const SW_URL = "/sw.js?v={{ asset('sw.js').split('v=')[1] }}";
+
+  // Keep the worker current and the server in sync with this browser's
+  // subscription — a subscription the server doesn't know (or knows under a
+  // stale endpoint) can never receive alerts.
+  async function syncWorkerAndSubscription() {
+    try {
+      const reg = await navigator.serviceWorker.getRegistration("/");
+      if (!reg) return;
+      const activeUrl = reg.active && reg.active.scriptURL;
+      if (activeUrl && !activeUrl.endsWith(SW_URL)) await navigator.serviceWorker.register(SW_URL, {updateViaCache: "none"});
+      const sub = await reg.pushManager.getSubscription();
+      if (sub && Notification.permission === "granted") {
+        const j = sub.toJSON(); j.csrf = csrf;
+        await fetch("/api/push/subscribe", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(j)});
+      }
+    } catch (e) {}
+  }
+
+  document.getElementById("push-local-test").addEventListener("click", async function () {
+    const out = document.getElementById("push-diag-out");
+    try {
+      const reg = await navigator.serviceWorker.getRegistration("/");
+      if (!reg) { out.textContent += "\nlocal test: no worker registered"; return; }
+      await reg.showNotification("{{ community_name }} local test", {body: "Displayed by this device without any server push.", icon: "/static/icons/icon-192.png"});
+      out.textContent += "\nlocal test: showNotification OK";
+    } catch (e) { out.textContent += "\nlocal test FAILED: " + e.message; }
+  });
+
   async function currentSub() {
     try {
       const reg = await navigator.serviceWorker.getRegistration("/");
@@ -126,7 +156,8 @@
       const reg = await navigator.serviceWorker.getRegistration("/");
       d.worker = reg ? (reg.active ? reg.active.state : "registered-no-worker") : "none";
       const sub = reg ? await reg.pushManager.getSubscription() : null;
-      d.subscription = sub ? "present" : "none";
+      d.subscription = sub ? "present ..." + sub.endpoint.slice(-12) : "none";
+      d.worker_script = reg && reg.active ? reg.active.scriptURL.replace(location.origin, "") : "-";
     } catch (e) { d.worker_error = String(e.message || e); }
     const m = navigator.userAgent.match(/\(([^)]+)\)/);
     d.device = m ? m[1] : navigator.userAgent.slice(0, 60);
@@ -166,7 +197,7 @@
         return;
       }
       status.textContent = "Step 1 of 4: registering the notification worker…";
-      const reg = await withTimeout(navigator.serviceWorker.register("/sw.js"), 10000, "Step 1 (worker registration)");
+      const reg = await withTimeout(navigator.serviceWorker.register(SW_URL, {updateViaCache: "none"}), 10000, "Step 1 (worker registration)");
       status.textContent = "Step 2 of 4: asking for notification permission…";
       // Installed Android PWAs frequently never show the in-page prompt (the
       // WebAPK owns notification permission at the system level), and a once-
@@ -220,8 +251,7 @@
     }
   });
 
-  refresh();
-  diag();
+  syncWorkerAndSubscription().then(refresh).then(diag);
 })();
 </script>
 {% endblock %}

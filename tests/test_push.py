@@ -165,3 +165,30 @@ def test_stored_pem_roundtrips_into_signing_vapid(client):
     v = Vapid.from_pem(priv_pem)
     assert isinstance(v, Vapid01)
     assert v.sign({"sub": "mailto:x@example.com", "aud": "https://push.example.com"})
+
+
+def test_push_receipt_logged_and_requires_login(client, caplog):
+    import logging
+
+    assert client.post("/api/push/receipt", json={"id": "x", "stage": "received"}, follow_redirects=False).status_code in (303, 401, 403)
+    login(client, "smith")
+    with caplog.at_level(logging.INFO, logger="opengate.push"):
+        r = client.post("/api/push/receipt", json={"id": "abc123", "stage": "shown", "detail": "\x1b[31mevil\n"})
+    assert r.json()["ok"] is True
+    line = next(m for m in caplog.messages if "push receipt" in m)
+    assert "id=abc123" in line and "stage=shown" in line and "\n" not in line and "\x1b" not in line
+
+
+def test_sw_reports_receipts_and_payload_has_id(client, monkeypatch):
+    sw = client.get("/sw.js").text
+    assert "/api/push/receipt" in sw and "show-failed" in sw
+    import pywebpush
+
+    payloads = []
+    monkeypatch.setattr(pywebpush, "webpush", lambda **kw: payloads.append(json.loads(kw["data"])))
+    login(client, "smith")
+    _subscribe(client)
+    with SessionLocal() as db:
+        smith_id = db.scalar(select(User).where(User.username == "smith")).id
+    notif.send_webpush(smith_id, "t", "b")
+    assert len(payloads[0]["id"]) == 12

@@ -169,6 +169,25 @@ def push_subscribe(
     return {"ok": True}
 
 
+class PushReceiptIn(BaseModel):
+    id: str = ""
+    stage: str = ""
+    detail: str = ""
+
+
+@router.post("/push/receipt")
+def push_receipt(payload: PushReceiptIn, user: User = Depends(require_user)):
+    """Service-worker delivery receipt — diagnostics only, so it is just logged."""
+    import logging
+
+    clean = lambda v, n: "".join(c for c in v[:n] if c.isprintable())
+    logging.getLogger("opengate.push").info(
+        "push receipt user=%s id=%s stage=%s detail=%s",
+        user.username, clean(payload.id, 40), clean(payload.stage, 20), clean(payload.detail, 200),
+    )
+    return {"ok": True}
+
+
 @router.post("/push/unsubscribe")
 def push_unsubscribe(
     request: Request,
