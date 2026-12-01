@@ -146,9 +146,27 @@
       status.textContent = "Step 1 of 4: registering the notification worker…";
       const reg = await withTimeout(navigator.serviceWorker.register("/sw.js"), 10000, "Step 1 (worker registration)");
       status.textContent = "Step 2 of 4: asking for notification permission…";
-      const perm = await withTimeout(Notification.requestPermission(), 30000, "Step 2 (permission prompt)");
+      // Installed Android PWAs frequently never show the in-page prompt (the
+      // WebAPK owns notification permission at the system level), and a once-
+      // dismissed prompt never reappears — so don't hang waiting: pre-check,
+      // prompt only when a decision is actually needed, and guide to the
+      // system toggle when nothing can appear.
+      let perm = Notification.permission;
+      if (perm === "default") {
+        const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+        const hint = setTimeout(() => {
+          status.innerHTML = standalone
+            ? "No prompt? Installed Android apps manage this themselves: open <strong>Android Settings → Apps → {{ community_name }} → Notifications → allow</strong>, then fully close this app (swipe it away in recents) and reopen it — Android only applies the change on relaunch. Then tap the button again."
+            : "No prompt? Check the browser's site settings for this page (lock icon in the address bar → Permissions → Notifications), then tap the button again.";
+        }, 4500);
+        try {
+          perm = await withTimeout(Notification.requestPermission(), 30000, "Step 2 (permission prompt)");
+        } finally {
+          clearTimeout(hint);
+        }
+      }
       if (perm !== "granted") {
-        status.textContent = "Notification permission was not granted (got \u201c" + perm + "\u201d). On iPhone: Settings → Notifications → find the app. Then try again.";
+        status.innerHTML = "Notification permission is not granted. On Android: <strong>Settings → Apps → this app → Notifications → allow</strong>, then fully close and reopen this app and tap the button again — the rest of the setup picks up automatically.";
         return;
       }
       status.textContent = "Step 3 of 4: subscribing with the push service…";
