@@ -70,7 +70,7 @@ docker compose up -d --build
 Then see **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** for where to host it
 (guardhouse Raspberry Pi vs cheap VPS), how to expose it safely (Tailscale or
 HTTPS), and backup. The `deploy/` directory additionally contains the automated
-TernBridge VPS/systemd production deployment and operations runbook. See
+Ternbridge VPS/systemd production deployment and operations runbook. See
 **[docs/MIGRATION.md](docs/MIGRATION.md)** for the step-by-step plan to move
 your HOA off Gatekey, including the CSV importer (**Admin → Import**) that
 turns a Gatekey/spreadsheet export into resident accounts in minutes.

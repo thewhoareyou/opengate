@@ -1,4 +1,4 @@
-# TernBridge production operations
+# Ternbridge production operations
 
 This directory contains the opinionated production deployment for
 `ternbridge.app`. It follows the same service pattern as mealunload:

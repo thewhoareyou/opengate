@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-time host bootstrap for the TernBridge VPS. Creates no application data.
+# One-time host bootstrap for the Ternbridge VPS. Creates no application data.
 #
 #   deploy/bootstrap-server.sh ubuntu@host
 set -euo pipefail

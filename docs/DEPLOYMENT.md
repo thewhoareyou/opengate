@@ -52,7 +52,7 @@ Enforce decent passwords when creating accounts.
 
 ## Setup steps
 
-For the TernBridge-hosted Ubuntu/systemd deployment, use the operations
+For the Ternbridge-hosted Ubuntu/systemd deployment, use the operations
 runbook in [`../deploy/README.md`](../deploy/README.md). For a generic Docker
 installation, continue here:
 

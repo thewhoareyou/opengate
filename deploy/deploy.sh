@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy OpenGate and the TernBridge landing page to an Ubuntu VPS.
+# Deploy OpenGate and the Ternbridge landing page to an Ubuntu VPS.
 #
 #   deploy/deploy.sh ubuntu@host
 #
@@ -36,7 +36,7 @@ if [ ! -f /opt/ternbridge/opengate.env ]; then
     {
         echo "OPENGATE_DB_PATH=/opt/ternbridge/data/opengate.db"
         echo "OPENGATE_SECRET_KEY=$key"
-        echo "OPENGATE_COMMUNITY_NAME=Our Community"
+        echo "OPENGATE_COMMUNITY_NAME=Ternbridge"
         echo "OPENGATE_BASE_URL=https://app.ternbridge.app"
         echo "OPENGATE_SECURE_COOKIES=1"
         echo "TZ=America/New_York"
