@@ -66,21 +66,39 @@ def notify_arrival(visit_id: int) -> None:
 
     with SessionLocal() as db:
         visit = db.get(Visit, visit_id)
-        if not visit or not visit.unit or visit.decision != "admitted":
+        if not visit or not visit.unit:
+            return
+        # denied-list visitors notify on any outcome — the household wants to
+        # know that person showed up. Everyone else notifies on admission only.
+        guest = visit.guest
+        if visit.decision != "admitted" and not (guest and guest.is_denied):
+            return
+        # residents can mute notifications per visitor (e.g. weekly housekeeper)
+        if guest and not guest.notify and not guest.is_denied:
             return
         residents = [u for u in visit.unit.residents if u.active and u.role == "resident"]
         unit_label = visit.unit.label
         visitor_name = visit.visitor_name
         plate = visit.visitor_plate
         ts = visit.ts
+        decision = visit.decision
+        is_denied_guest = bool(guest and guest.is_denied)
 
     if not residents:
         return
-    subject = f"Guest arrival: {visitor_name}"
-    body = (
-        f"{visitor_name} was admitted at the gate for {unit_label}.\n\n"
-        f"Time: {ts:%Y-%m-%d %H:%M}\n"
-    )
+    if is_denied_guest:
+        subject = f"DENIED visitor at gate: {visitor_name}"
+        body = (
+            f"{visitor_name} — who is on your DENIED visitors list — was {decision} "
+            f"at the gate for {unit_label}.\n\n"
+            f"Time: {ts:%Y-%m-%d %H:%M}\n"
+        )
+    else:
+        subject = f"Guest arrival: {visitor_name}"
+        body = (
+            f"{visitor_name} was admitted at the gate for {unit_label}.\n\n"
+            f"Time: {ts:%Y-%m-%d %H:%M}\n"
+        )
     if plate:
         body += f"Vehicle plate: {plate}\n"
     for resident in residents:
@@ -88,6 +106,49 @@ def notify_arrival(visit_id: int) -> None:
             send_email(resident.email, subject, body)
         if resident.ntfy_topic:
             send_ntfy(resident.ntfy_topic, subject, body)
+
+
+def send_pass_email(to: str, visitor_name: str, unit_label: str, code: str, expires_at) -> bool:
+    """Send an e-pass: the visitor shows the code/QR at the gate instead of
+    waiting while the guard searches. QR is a pure-python PNG attachment —
+    no external dependencies, renders in every mail client."""
+    import io
+
+    import qrcode
+    from qrcode.image.pure import PymagingImage
+
+    if not settings.email_enabled:
+        log.info("email disabled; would send e-pass to %s", to)
+        return False
+    msg = EmailMessage()
+    msg["From"] = settings.smtp_from
+    msg["To"] = to
+    msg["Subject"] = f"Your entry pass for {settings.community_name}"
+    expiry = expires_at.strftime("%A %Y-%m-%d %H:%M") if expires_at else "see pass"
+    msg.set_content(
+        f"Hello {visitor_name},\n\n"
+        f"You have been issued an entry pass for {settings.community_name}, "
+        f"visiting {unit_label}.\n\n"
+        f"Pass code: {code}\n"
+        f"Valid until: {expiry}\n\n"
+        f"Show the code or the attached QR image at the gate.\n"
+    )
+    img = qrcode.make(code, image_factory=PymagingImage, box_size=8)
+    buf = io.BytesIO()
+    img.save(buf)
+    msg.add_attachment(buf.getvalue(), maintype="image", subtype="png", filename="pass-qr.png")
+    try:
+        with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15) as smtp:
+            smtp.ehlo()
+            if settings.smtp_port != 465:
+                smtp.starttls()
+            if settings.smtp_user:
+                smtp.login(settings.smtp_user, settings.smtp_password)
+            smtp.send_message(msg)
+        return True
+    except Exception:
+        log.exception("failed to send e-pass to %s", to)
+        return False
 
 
 def send_blast(users: list[User], subject: str, body: str) -> tuple[int, int]:

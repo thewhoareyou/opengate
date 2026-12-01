@@ -31,14 +31,14 @@ def test_login_wrong_password(client):
 
 def test_csrf_required_on_post(client):
     login(client, "smith")
-    resp = client.post("/resident/guests/add", data={"name": "No Token"})
+    resp = client.post("/resident/visitors/add", data={"name": "No Token"})
     assert resp.status_code == 403
 
 
 def test_csrf_wrong_token_rejected(client):
     login(client, "smith")
     resp = client.post(
-        "/resident/guests/add",
+        "/resident/visitors/add",
         data={"name": "Bad Token", "_csrf": "not-the-real-token"},
     )
     assert resp.status_code == 403

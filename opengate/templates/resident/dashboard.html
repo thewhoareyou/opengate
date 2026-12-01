@@ -5,33 +5,40 @@
 <div class="grid2">
   <div class="card">
     <h2>Authorized right now</h2>
-    {% if active_guests %}
+    {% if current %}
     <table>
-      {% for g in active_guests %}
+      {% for g in current %}
       <tr>
         <td><strong>{{ g.name }}</strong><br><span class="muted small">{{ g.notes or '' }}</span></td>
         <td class="right">
-          {% if g.kind == 'permanent' %}<span class="pill pill-ok">permanent</span>
-          {% else %}<span class="pill pill-ok">until {{ g.valid_until.strftime('%b %d %H:%M') if g.valid_until else 'open-ended' }}</span>{% endif %}
+          <span class="pill pill-muted">{{ g.kind }}</span>
+          {% if g.one_time %}<span class="pill pill-warn">one-time</span>{% endif %}
         </td>
       </tr>
       {% endfor %}
     </table>
-    {% else %}<p class="muted">No guests are currently authorized.</p>{% endif %}
+    {% else %}<p class="muted">No visitors are currently authorized.</p>{% endif %}
 
-    {% if upcoming %}
-    <h3 style="margin-top:1rem">Coming up</h3>
+    {% if current_events or upcoming_events %}
+    <h3 style="margin-top:1rem">Events</h3>
     <table>
-      {% for g in upcoming %}
-      <tr><td>{{ g.name }}</td><td class="right muted">from {{ g.valid_from.strftime('%b %d %H:%M') }}</td></tr>
+      {% for e in current_events %}
+      <tr><td><a href="/resident/events/{{ e.id }}"><strong>{{ e.name }}</strong></a></td><td class="right"><span class="pill pill-ok">active now</span></td></tr>
+      {% endfor %}
+      {% for e in upcoming_events %}
+      <tr><td><a href="/resident/events/{{ e.id }}">{{ e.name }}</a></td><td class="right muted small">{{ e.valid_from.strftime('%b %d %H:%M') if e.valid_from }}</td></tr>
       {% endfor %}
     </table>
     {% endif %}
-    <div style="margin-top:0.8rem"><a class="btn" href="/resident/guests">Manage guests</a></div>
+
+    <div class="actions" style="margin-top:0.9rem">
+      <a class="btn" href="/resident/visitors/temporary">Add visitor</a>
+      <a class="btn secondary" href="/resident/events">Add event</a>
+    </div>
   </div>
 
   <div class="card">
-    <h2>Recent guest activity</h2>
+    <h2>Recent activity</h2>
     {% if visits %}
     <table>
       {% for v in visits %}
@@ -40,30 +47,13 @@
         <td>
           {% if v.decision == 'admitted' %}<span class="pill pill-ok">admitted</span>
           {% else %}<span class="pill pill-bad">denied</span>{% endif %}
-          <span class="pill pill-muted">{{ v.method }}</span>
         </td>
         <td class="right muted small">{{ v.ts.strftime('%b %d %H:%M') }}</td>
       </tr>
       {% endfor %}
     </table>
-    {% else %}<p class="muted">No visits recorded yet.</p>{% endif %}
-    <div style="margin-top:0.8rem"><a class="btn secondary" href="/resident/history">Full history</a></div>
+    {% else %}<p class="muted">No activity yet.</p>{% endif %}
+    <div style="margin-top:0.8rem"><a class="btn secondary" href="/resident/history">Access history</a></div>
   </div>
-</div>
-
-<div class="card">
-  <h2>Your vehicles</h2>
-  {% if vehicles %}
-  <table>
-    {% for v in vehicles %}
-    <tr>
-      <td><strong>{{ v.plate }}</strong></td>
-      <td>{{ v.description or '' }}</td>
-      <td class="muted">{{ 'decal ' + v.decal if v.decal else '' }}</td>
-    </tr>
-    {% endfor %}
-  </table>
-  {% else %}<p class="muted">No vehicles registered.</p>{% endif %}
-  <div style="margin-top:0.8rem"><a class="btn secondary" href="/resident/vehicles">Manage vehicles</a></div>
 </div>
 {% endblock %}

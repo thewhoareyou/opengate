@@ -293,6 +293,109 @@ def test_browser_form_posts_empty_strings(client):
         assert db.scalar(select(Visit).where(Visit.visitor_name == "Walk Up Wendy")) is not None
 
 
+def test_gate_add_creates_visitor_record(client):
+    """Guards can add unknown visitors to the resident's list at admission."""
+    login(client, "guard")
+    unit_id, _ = _ids()
+    token = csrf(client, "/guard")
+    resp = client.post(
+        "/guard/admit",
+        data={
+            "unit_id": str(unit_id),
+            "guest_id": "",
+            "visitor_name": "Gate Added Gina",
+            "decision": "admitted",
+            "add_to_list": "yes",
+            "_csrf": token,
+        },
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303, "add_to_list must not require a separate override"
+    with SessionLocal() as db:
+        guest = db.scalar(select(Guest).where(Guest.name == "Gate Added Gina"))
+        assert guest is not None, "visitor record should be created"
+        assert guest.kind == "temporary"
+        assert guest.is_authorized_now(), "valid until end of today"
+        visit = db.scalar(select(Visit).where(Visit.visitor_name == "Gate Added Gina"))
+        assert visit.method == "gate-added"
+        assert visit.guest_id == guest.id
+
+
+def test_add_to_list_not_checked_still_requires_override(client):
+    login(client, "guard")
+    unit_id, _ = _ids()
+    token = csrf(client, "/guard")
+    client.post(
+        "/guard/admit",
+        data={"unit_id": str(unit_id), "guest_id": "", "visitor_name": "No List Larry",
+              "decision": "admitted", "_csrf": token},
+    )
+    with SessionLocal() as db:
+        assert db.scalar(select(Visit).where(Visit.visitor_name == "No List Larry")) is None
+
+
+def test_one_time_visitor_consumed_on_admission(client):
+    login(client, "guard")
+    unit_id, _ = _ids()
+    with SessionLocal() as db:
+        guest = Guest(unit_id=unit_id, name="One Time Otto", kind="temporary", one_time=True)
+        db.add(guest)
+        db.commit()
+        guest_id = guest.id
+    token = csrf(client, "/guard")
+    client.post(
+        "/guard/admit",
+        data={"unit_id": str(unit_id), "guest_id": str(guest_id), "visitor_name": "One Time Otto",
+              "decision": "admitted", "_csrf": token},
+    )
+    with SessionLocal() as db:
+        guest = db.get(Guest, guest_id)
+        assert guest.used_at is not None, "one-time pass must be consumed"
+        assert not guest.is_authorized_now(), "consumed passes no longer authorize"
+
+
+def test_denied_visitor_flagged_in_search(client):
+    login(client, "guard")
+    unit_id, _ = _ids()
+    with SessionLocal() as db:
+        db.add(Guest(unit_id=unit_id, name="Blocked Bob", kind="denied"))
+        db.commit()
+    hits = client.get("/api/search?q=blocked").json()["results"]
+    hit = next(h for h in hits if h["type"] == "guest")
+    assert hit["denied"] is True
+    assert hit["authorized"] is False
+    assert "DENIED" in hit["sublabel"]
+
+
+def test_event_guest_authorized_during_event(client):
+    login(client, "guard")
+    unit_id, _ = _ids()
+    now = localnow()
+    with SessionLocal() as db:
+        from opengate.models import Event
+        event = Event(unit_id=unit_id, name="BBQ", valid_from=now - timedelta(hours=1),
+                      valid_until=now + timedelta(hours=5))
+        db.add(event)
+        db.flush()
+        guest = Guest(unit_id=unit_id, event_id=event.id, name="Party Paula", kind="event")
+        db.add(guest)
+        db.commit()
+        guest_id = guest.id
+    hits = client.get("/api/search?q=paula").json()["results"]
+    hit = next(h for h in hits if h["type"] == "guest")
+    assert hit["authorized"] is True
+    assert "BBQ" in hit["sublabel"]
+    token = csrf(client, "/guard")
+    client.post(
+        "/guard/admit",
+        data={"unit_id": str(unit_id), "guest_id": str(guest_id), "visitor_name": "Party Paula",
+              "decision": "admitted", "_csrf": token},
+    )
+    with SessionLocal() as db:
+        visit = db.scalar(select(Visit).where(Visit.visitor_name == "Party Paula"))
+        assert visit.method == "preauthorized"
+
+
 def test_notify_arrival_runs_without_error(client):
     """Admission triggers the notification background task; with no SMTP/ntfy it must fail soft."""
     login(client, "guard")

@@ -21,6 +21,8 @@
         <input type="text" name="visitor_name" id="f-visitor-name" required>
         <label>Vehicle plate (optional)</label>
         <input type="text" name="visitor_plate" id="f-visitor-plate">
+        <label>Visitor email (optional — for e-pass)</label>
+        <input type="email" name="visitor_email" id="f-visitor-email">
         <label>Notes (optional)</label>
         <input type="text" name="notes">
       </div>
@@ -35,6 +37,10 @@
         <label style="margin-top:1rem">
           <input type="checkbox" name="override" id="f-override" value="yes" style="width:auto">
           Override — admit even though not pre-authorized (logged)
+        </label>
+        <label>
+          <input type="checkbox" name="add_to_list" value="yes" style="width:auto">
+          Add to their visitor list — creates a temporary record valid until end of today
         </label>
         <label>
           <input type="checkbox" name="create_pass" value="yes" style="width:auto" id="create-pass-toggle">

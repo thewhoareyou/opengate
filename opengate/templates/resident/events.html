@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Events</h1>
+
+<div class="card">
+  <h2>Add new event</h2>
+  <p class="muted small">Parties, barbecues, yard work crews — one window, one guest list.
+     The guard sees everyone on it as authorized during the event.</p>
+  <form method="post" action="/resident/events/add">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <div class="grid2">
+      <div>
+        <label>Event name</label>
+        <input type="text" name="name" required placeholder="e.g. Birthday barbecue">
+        {% if pass_types %}
+        <label>Pass type</label>
+        <select name="pass_type_id">
+          <option value="">— none —</option>
+          {% for pt in pass_types %}<option value="{{ pt.id }}">{{ pt.name }}</option>{% endfor %}
+        </select>
+        {% endif %}
+        <div class="grid2">
+          <div><label>Starts</label><input type="datetime-local" name="valid_from"></div>
+          <div><label>Ends</label><input type="datetime-local" name="valid_until"></div>
+        </div>
+        <label>Notes (optional)</label>
+        <input type="text" name="notes">
+      </div>
+      <div>
+        <label>Guest list — one name per line (optional, add more later)</label>
+        <textarea name="guest_names" style="min-height:9rem" placeholder="Jamie Rivera&#10;Sam Carter&#10;Alex Morgan"></textarea>
+      </div>
+    </div>
+    <div style="margin-top:0.9rem"><button type="submit">Create event</button></div>
+  </form>
+</div>
+
+<div class="card">
+  {% if events %}
+  <table>
+    <tr><th>Event</th><th>Window</th><th>Guests</th><th>Status</th><th></th></tr>
+    {% for e in events %}
+    <tr>
+      <td><a href="/resident/events/{{ e.id }}"><strong>{{ e.name }}</strong></a></td>
+      <td class="small muted">
+        {{ e.valid_from.strftime('%b %d %H:%M') if e.valid_from else 'any time' }} →
+        {{ e.valid_until.strftime('%b %d %H:%M') if e.valid_until else 'open-ended' }}
+      </td>
+      <td>{{ e.guests | length }}</td>
+      <td>{% if e.is_active_now(now) %}<span class="pill pill-ok">active now</span>
+          {% elif e.valid_until and now > e.valid_until %}<span class="pill pill-muted">past</span>
+          {% else %}<span class="pill pill-warn">upcoming</span>{% endif %}</td>
+      <td class="right">
+        <form class="inline" method="post" action="/resident/events/{{ e.id }}/delete"
+              onsubmit="return confirm('Delete event {{ e.name }} and its guest list?')">
+          <input type="hidden" name="_csrf" value="{{ csrf }}">
+          <button type="submit" class="small danger">Delete</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No events yet.</p>{% endif %}
+</div>
+{% endblock %}

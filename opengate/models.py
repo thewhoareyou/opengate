@@ -5,7 +5,7 @@ and a complete entry log.
 
 import secrets
 import string
-from datetime import datetime
+from datetime import datetime, time
 from typing import Optional
 
 from sqlalchemy import ForeignKey, Index, String, Text
@@ -19,6 +19,8 @@ ROLE_RESIDENT = "resident"
 
 GUEST_PERMANENT = "permanent"  # always authorized (housekeeper, family)
 GUEST_TEMPORARY = "temporary"  # authorized within a date window
+GUEST_EVENT = "event"  # attached to an event; the event's window governs
+GUEST_DENIED = "denied"  # resident-set blocklist entry: never auto-authorized
 
 PASS_ACTIVE = "active"
 PASS_VOID = "void"
@@ -49,6 +51,8 @@ class Unit(Base):
     secret_word: Mapped[Optional[str]] = mapped_column(String(120))  # guard verification for callers
     health_info: Mapped[Optional[str]] = mapped_column(Text)  # e.g. "elderly resident, check in"
     emergency_contact: Mapped[Optional[str]] = mapped_column(String(200))
+    pets: Mapped[Optional[str]] = mapped_column(String(200))  # "2 dogs, friendly"
+    resident_note: Mapped[Optional[str]] = mapped_column(Text)  # note from household to guard
     active: Mapped[bool] = mapped_column(default=True)
 
     residents: Mapped[list["User"]] = relationship(back_populates="unit")
@@ -69,6 +73,8 @@ class User(Base):
     phone: Mapped[Optional[str]] = mapped_column(String(40))
     active: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(default=localnow)
+
+    call_in_pin: Mapped[Optional[str]] = mapped_column(String(20))  # phone verification PIN
 
     # Notification preferences (residents)
     notify_email: Mapped[bool] = mapped_column(default=True)
@@ -104,29 +110,103 @@ class Vehicle(Base):
     unit: Mapped[Unit] = relationship(back_populates="vehicles")
 
 
+class Event(Base):
+    """A named gathering (party, barbecue) with its own guest list.
+
+    The event carries the date/time window; guests attached to it inherit it.
+    """
+
+    __tablename__ = "events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    unit_id: Mapped[int] = mapped_column(ForeignKey("units.id"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    pass_type_id: Mapped[Optional[int]] = mapped_column(ForeignKey("pass_types.id"))
+    valid_from: Mapped[Optional[datetime]] = mapped_column()
+    valid_until: Mapped[Optional[datetime]] = mapped_column()
+    notes: Mapped[Optional[str]] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(default=localnow)
+
+    unit: Mapped[Unit] = relationship()
+    pass_type: Mapped[Optional["PassType"]] = relationship()
+    guests: Mapped[list["Guest"]] = relationship(back_populates="event")
+
+    def is_active_now(self, now: Optional[datetime] = None) -> bool:
+        now = now or localnow()
+        if self.valid_from and now < self.valid_from:
+            return False
+        if self.valid_until and now > self.valid_until:
+            return False
+        return True
+
+
 class Guest(Base):
-    """A pre-authorized visitor on a resident's guest list."""
+    """A visitor on a resident's list: pre-authorized, event-attached, or denied.
+
+    Authorization composes independent constraints, all must hold:
+    active, not denied, date window (temporary), event window (event guests),
+    day-of-week mask, time-of-day window, and one-time use not yet consumed.
+    """
 
     __tablename__ = "guests"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     unit_id: Mapped[int] = mapped_column(ForeignKey("units.id"), index=True)
+    event_id: Mapped[Optional[int]] = mapped_column(ForeignKey("events.id"), index=True)
+    pass_type_id: Mapped[Optional[int]] = mapped_column(ForeignKey("pass_types.id"))
     name: Mapped[str] = mapped_column(String(120), index=True)
     kind: Mapped[str] = mapped_column(String(20), default=GUEST_TEMPORARY)
     valid_from: Mapped[Optional[datetime]] = mapped_column()
     valid_until: Mapped[Optional[datetime]] = mapped_column()
-    notes: Mapped[Optional[str]] = mapped_column(Text)  # "dog walker, has own key"
+    # time-of-day window, e.g. housekeeper admitted 08:00-12:00 only
+    start_time: Mapped[Optional[time]] = mapped_column()
+    end_time: Mapped[Optional[time]] = mapped_column()
+    # 7 chars of '1'/'0', index 0 = Monday; None or all-ones means every day
+    days_mask: Mapped[Optional[str]] = mapped_column(String(7))
+    one_time: Mapped[bool] = mapped_column(default=False)  # consumed on first admission
+    used_at: Mapped[Optional[datetime]] = mapped_column()
+    plate: Mapped[Optional[str]] = mapped_column(String(20))
+    license_number: Mapped[Optional[str]] = mapped_column(String(40))
+    visitor_email: Mapped[Optional[str]] = mapped_column(String(200))  # receives e-passes
+    notify: Mapped[bool] = mapped_column(default=True)  # mute recurring visitors
+    notes: Mapped[Optional[str]] = mapped_column(Text)
     active: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(default=localnow)
 
     unit: Mapped[Unit] = relationship(back_populates="guests")
+    event: Mapped[Optional[Event]] = relationship(back_populates="guests")
+    pass_type: Mapped[Optional["PassType"]] = relationship()
+
+    @property
+    def is_denied(self) -> bool:
+        return self.kind == GUEST_DENIED
+
+    def _within_time_window(self, now: datetime) -> bool:
+        if not self.start_time or not self.end_time:
+            return True
+        t = now.time()
+        if self.end_time < self.start_time:  # overnight window, e.g. 20:00-06:00
+            return t >= self.start_time or t <= self.end_time
+        return self.start_time <= t <= self.end_time
+
+    def _within_days(self, now: datetime) -> bool:
+        if not self.days_mask or len(self.days_mask) != 7:
+            return True
+        return self.days_mask[now.weekday()] == "1"
 
     def is_authorized_now(self, now: Optional[datetime] = None) -> bool:
         now = now or localnow()
-        if not self.active:
+        if not self.active or self.is_denied:
             return False
+        if self.one_time and self.used_at:
+            return False
+        if not self._within_days(now) or not self._within_time_window(now):
+            return False
+        if self.kind == GUEST_EVENT:
+            return bool(self.event and self.event.is_active_now(now))
         if self.kind == GUEST_PERMANENT:
             return True
+        # temporary
         if self.valid_from and now < self.valid_from:
             return False
         if self.valid_until and now > self.valid_until:

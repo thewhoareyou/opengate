@@ -18,6 +18,8 @@ def _unit_info(unit: Unit) -> dict:
         "secret_word": unit.secret_word or "",
         "health_info": unit.health_info or "",
         "emergency_contact": unit.emergency_contact or "",
+        "pets": unit.pets or "",
+        "resident_note": unit.resident_note or "",
         "directions": unit.directions or "",
     }
 
@@ -43,15 +45,25 @@ def search(
         select(Guest).join(Unit).where(Guest.active, Guest.name.ilike(pat)).limit(8)
     ).all()
     for g in guests:
+        authorized = g.is_authorized_now()
+        if g.is_denied:
+            sub = f"DENIED by {g.unit.label} — do not admit without manager approval"
+        else:
+            sub = f"guest of {g.unit.label}" + ("" if authorized else " — NOT currently authorized")
+            if g.kind == "event" and g.event:
+                sub += f" (event: {g.event.name})"
         results.append(
             {
                 "type": "guest",
                 "guest_id": g.id,
                 "unit_id": g.unit_id,
                 "visitor_name": g.name,
+                "visitor_email": g.visitor_email or "",
                 "label": g.name,
-                "sublabel": f"guest of {g.unit.label}" + ("" if g.is_authorized_now() else " — NOT currently authorized"),
-                "authorized": g.is_authorized_now(),
+                "sublabel": sub,
+                "authorized": authorized,
+                "denied": g.is_denied,
+                "one_time": g.one_time,
                 "unit_info": _unit_info(g.unit),
             }
         )

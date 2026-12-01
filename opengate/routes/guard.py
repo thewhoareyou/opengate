@@ -18,7 +18,7 @@ from ..models import (
     User,
     Visit,
 )
-from ..notifications import notify_arrival
+from ..notifications import notify_arrival, send_pass_email
 from ..qrcodes import qr_svg
 from ..security import require_guard, verify_csrf
 from ..templating import flash, render
@@ -36,6 +36,7 @@ def _int_or_none(value: str) -> Optional[int]:
 METHOD_PREAUTHORIZED = "preauthorized"
 METHOD_PASS = "pass"
 METHOD_OVERRIDE = "override"
+METHOD_GATE_ADDED = "gate-added"
 
 
 def _today_visits(db: Session, limit: int = 50):
@@ -72,6 +73,8 @@ def admit(
     override: Optional[str] = Form(None),
     create_pass: Optional[str] = Form(None),
     pass_type_id: str = Form(""),
+    add_to_list: Optional[str] = Form(None),
+    visitor_email: str = Form(""),
     csrf: str = Form("", alias="_csrf"),
     user: User = Depends(require_guard),
     db: Session = Depends(get_db),
@@ -90,16 +93,38 @@ def admit(
         guest = None  # never trust a cross-unit guest reference from the form
 
     authorized = bool(guest and guest.is_authorized_now())
-    if decision == DECISION_ADMITTED and not authorized and not override:
+    adding_to_list = bool(add_to_list) and not guest
+    if decision == DECISION_ADMITTED and not authorized and not override and not adding_to_list:
         flash(
             request,
             f"{visitor_name} is not on the authorized guest list for {unit.label}. "
-            "Tick the override box to admit anyway (logged as an override).",
+            "Tick the override box, or add them to the visitor list, to admit (both are logged).",
             "error",
         )
         return RedirectResponse("/guard", status_code=303)
 
-    method = METHOD_PREAUTHORIZED if authorized else METHOD_OVERRIDE
+    # Guards can add an unknown visitor to the resident's list at admission
+    # time — mirrors how Gatekey guards create temporary visitors at the gate.
+    # The new record is temporary, valid for the rest of today.
+    gate_added = False
+    if decision == DECISION_ADMITTED and adding_to_list:
+        end_of_today = localnow().replace(hour=23, minute=59, second=59, microsecond=0)
+        guest = Guest(
+            unit_id=unit.id,
+            name=visitor_name,
+            kind="temporary",
+            valid_until=end_of_today,
+            plate=visitor_plate.strip().upper() or None,
+            visitor_email=visitor_email.strip() or None,
+        )
+        db.add(guest)
+        db.flush()
+        gate_added = True
+
+    if authorized or gate_added:
+        method = METHOD_GATE_ADDED if gate_added else METHOD_PREAUTHORIZED
+    else:
+        method = METHOD_OVERRIDE
     visit = Visit(
         unit_id=unit.id,
         guest_id=guest.id if guest else None,
@@ -111,6 +136,11 @@ def admit(
         notes=notes.strip() or None,
     )
     db.add(visit)
+
+    # one-time passes are consumed by admission
+    if decision == DECISION_ADMITTED and guest and guest.one_time and not guest.used_at:
+        guest.used_at = localnow()
+
     db.commit()
     db.refresh(visit)
 
@@ -140,6 +170,13 @@ def admit(
         db.add(entry_pass)
         db.commit()
         db.refresh(entry_pass)
+
+        recipient = (visitor_email.strip() or (guest.visitor_email if guest else "") or "").strip()
+        if recipient:
+            background_tasks.add_task(
+                send_pass_email, recipient, visitor_name, unit.label, entry_pass.code, entry_pass.expires_at
+            )
+            flash(request, f"E-pass emailed to {recipient}")
         return RedirectResponse(f"/guard/pass/{entry_pass.id}/print", status_code=303)
 
     return RedirectResponse("/guard", status_code=303)

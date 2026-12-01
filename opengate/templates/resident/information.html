@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>My Information</h1>
+<p class="muted">Everything on this page is visible to the guard when someone arrives for your household.
+   It helps them verify callers and handle your gate correctly.</p>
+
+<div class="card">
+  <form method="post" action="/resident/information">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <div class="grid2">
+      <div>
+        <label>Secret word</label>
+        <input type="text" name="secret_word" value="{{ user.unit.secret_word or '' }}"
+               placeholder="a word only your household knows">
+        <p class="muted small">If someone claims your household, the guard can ask for this word to verify them.</p>
+        <label>Health information</label>
+        <input type="text" name="health_info" value="{{ user.unit.health_info or '' }}"
+               placeholder="e.g. elderly resident, check in if unusual">
+        <label>Emergency contact</label>
+        <input type="text" name="emergency_contact" value="{{ user.unit.emergency_contact or '' }}"
+               placeholder="name and phone">
+      </div>
+      <div>
+        <label>Pet information</label>
+        <input type="text" name="pets" value="{{ user.unit.pets or '' }}" placeholder="e.g. 2 dogs, friendly">
+        <label>Note for the guard</label>
+        <textarea name="resident_note" placeholder="e.g. please call before admitting anyone unexpected">{{ user.unit.resident_note or '' }}</textarea>
+      </div>
+    </div>
+    <div style="margin-top:0.9rem"><button type="submit">Save information</button></div>
+  </form>
+</div>
+{% endblock %}
