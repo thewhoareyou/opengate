@@ -30,14 +30,25 @@
 {% set i_people = '<circle cx="9" cy="8.5" r="3.2"/><path d="M2.8 19.5c0-3.4 2.8-5.2 6.2-5.2s6.2 1.8 6.2 5.2"/><circle cx="17" cy="9.5" r="2.4"/><path d="M16.5 14.4c2.6.3 4.7 1.7 4.7 4.6"/>' %}
 {% set i_bell = '<path d="M6 9.5a6 6 0 1 1 12 0c0 4.5 1.8 5.5 1.8 5.5H4.2s1.8-1 1.8-5.5"/><path d="M10.2 18.5a2 2 0 0 0 3.6 0"/>' %}
 {% set i_exit = '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><line x1="21" y1="12" x2="9" y2="12"/>' %}
+{% set i_menu = '<line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/>' %}
+{% set i_scan = '<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8"/><path d="M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8"/><path d="M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16"/><path d="M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><line x1="4" y1="12" x2="20" y2="12"/>' %}
+{% set i_list = '<line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/><circle cx="5" cy="6" r="0.9"/><circle cx="5" cy="12" r="0.9"/><circle cx="5" cy="18" r="0.9"/>' %}
+{% set i_grid = '<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>' %}
+{% set i_upload = '<path d="M12 15V4"/><path d="M7 8.5l5-5 5 5"/><path d="M4 19.5h16"/>' %}
+{% set i_mega = '<path d="M3 10.5v3.5l3 .5v-4.5z"/><path d="M6 10l12-4.5v13L6 14"/><path d="M8.5 14.5l1.2 5h2.6l-1-4.7"/>' %}
+{% set i_chart = '<line x1="5" y1="20" x2="5" y2="12"/><line x1="12" y1="20" x2="12" y2="6"/><line x1="19" y1="20" x2="19" y2="15"/>' %}
+{% set i_gear = '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8"/>' %}
 
 {% macro sideitem(href, label, paths, color='') %}
-<a href="{{ href }}" class="side-link{% if (href == '/resident' and request.url.path == '/resident') or (href != '/resident' and request.url.path.startswith(href)) %} active{% endif %}">
+<a href="{{ href }}" class="side-link{% if (href in ('/resident', '/admin', '/guard') and request.url.path == href) or (href not in ('/resident', '/admin', '/guard') and request.url.path.startswith(href)) %} active{% endif %}">
   {{ icon(paths, color) }}<span>{{ label }}</span>
 </a>
 {% endmacro %}
 
 <header class="topbar">
+  {% if user %}
+  <button type="button" id="nav-toggle" class="icon-btn" aria-label="Open menu" aria-expanded="false">{{ icon(i_menu) }}</button>
+  {% endif %}
   <a class="brand" href="/">OpenGate</a>
   {% if user %}
   <span class="community">{{ community_name }}</span>
@@ -72,7 +83,27 @@
   {% endif %}
 </header>
 
+<div class="nav-backdrop" id="nav-backdrop"></div>
 <div class="shell">
+  {% if user and user.role in ('guard', 'admin') %}
+  <aside class="sidebar mobile-only">
+    {% if user.role == 'guard' %}
+    {{ sideitem('/guard', 'Check-in', i_card) }}
+    {{ sideitem('/guard/scan', 'Scan pass', i_scan) }}
+    {{ sideitem('/guard/log', 'Daily log', i_list) }}
+    {% else %}
+    {{ sideitem('/admin', 'Dashboard', i_home) }}
+    {{ sideitem('/admin/units', 'Units', i_grid) }}
+    {{ sideitem('/admin/users', 'Users', i_people) }}
+    {{ sideitem('/admin/import', 'Import', i_upload) }}
+    {{ sideitem('/admin/pass-types', 'Pass types', i_card) }}
+    {{ sideitem('/admin/blasts', 'Blasts', i_mega) }}
+    {{ sideitem('/admin/reports', 'Reports', i_chart) }}
+    {{ sideitem('/admin/settings', 'Settings', i_gear) }}
+    {{ sideitem('/guard', 'Guard view', i_scan) }}
+    {% endif %}
+  </aside>
+  {% endif %}
   {% if user and user.role == 'resident' %}
   <aside class="sidebar">
     {{ sideitem('/resident', 'Home', i_home) }}
@@ -105,5 +136,17 @@
     </footer>
   </main>
 </div>
+<script>
+(function () {
+  var t = document.getElementById("nav-toggle");
+  if (!t) return;
+  t.addEventListener("click", function () {
+    var open = document.body.classList.toggle("nav-open");
+    t.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  var b = document.getElementById("nav-backdrop");
+  if (b) b.addEventListener("click", function () { document.body.classList.remove("nav-open"); });
+})();
+</script>
 </body>
 </html>

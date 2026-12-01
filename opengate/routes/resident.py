@@ -750,6 +750,40 @@ def save_account(
     return RedirectResponse("/resident/account", status_code=303)
 
 
+@router.post("/account/test-notification")
+def test_notification(
+    request: Request,
+    csrf: str = Form("", alias="_csrf"),
+    user: User = Depends(require_resident),
+):
+    """Send a live test through the resident's configured channels so they can
+    confirm alerts actually reach their phone before relying on them."""
+    verify_csrf(request, csrf)
+    from ..config import settings
+    from ..notifications import send_email, send_webpush
+
+    devices = send_webpush(
+        user.id,
+        f"{settings.community_name} test alert",
+        "This is how visitor arrival alerts will appear on this device.",
+        url="/resident",
+    )
+    parts = []
+    if devices:
+        parts.append(f"push sent to {devices} device{'s' if devices != 1 else ''}")
+    else:
+        parts.append("no push devices registered — tap Enable push notifications first")
+    if user.notify_email and user.email:
+        ok = send_email(
+            user.email,
+            f"{settings.community_name} test alert",
+            "This is how visitor arrival alert emails will look.",
+        )
+        parts.append("test email sent" if ok else "email configured but sending failed — ask your admin")
+    flash(request, "Test: " + "; ".join(parts))
+    return RedirectResponse("/resident/account", status_code=303)
+
+
 @router.post("/account/password")
 def change_password(
     request: Request,

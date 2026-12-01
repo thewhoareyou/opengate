@@ -57,6 +57,11 @@
       </label>
       <div style="margin-top:0.9rem"><button type="submit">Save account</button></div>
     </form>
+    <form method="post" action="/resident/account/test-notification" style="margin-top:0.9rem; border-top: 1px solid var(--line); padding-top: 0.9rem">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      <button type="submit" class="small secondary">Send a test alert to my devices</button>
+      <p class="muted small" style="margin-top:0.4rem">Fires a real notification through your configured channels — use it to confirm push/email reach this phone.</p>
+    </form>
   </div>
 
   <div class="card">
