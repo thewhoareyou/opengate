@@ -15,7 +15,7 @@ SRC="$(cd "$(dirname "$0")/.." && pwd)"
 
 echo "→ preparing $HOST"
 ssh "$HOST" 'sudo mkdir -p /opt/ternbridge/app /opt/ternbridge/data /opt/ternbridge/site /opt/ternbridge-backup &&
-             sudo chown -R "$USER":"$USER" /opt/ternbridge &&
+             sudo chown -R "$USER":"$USER" /opt/ternbridge /opt/ternbridge-backup &&
              sudo apt-get update -qq &&
              sudo apt-get install -y -qq python3 python3-venv rsync'
 
