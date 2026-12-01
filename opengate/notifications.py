@@ -201,7 +201,10 @@ def send_webpush(user_id: int, title: str, body: str, url: str = "/") -> int:
         # webpush() isinstance-checks the key as a Vapid object; passing raw PEM
         # bytes falls through to Vapid.from_string() which crashes on them.
         vapid = Vapid.from_pem(priv_pem)
-        payload = json.dumps({"title": title, "body": body, "url": url})
+        import secrets as _secrets
+
+        push_id = _secrets.token_hex(6)
+        payload = json.dumps({"title": title, "body": body, "url": url, "id": push_id})
         sent = 0
         for sub in subs:
             try:
@@ -218,6 +221,7 @@ def send_webpush(user_id: int, title: str, body: str, url: str = "/") -> int:
                     headers={"Urgency": "high"},
                 )
                 sent += 1
+                log.info("webpush sent id=%s user=%s endpoint=...%s", push_id, user_id, sub.endpoint[-12:])
             except WebPushException as exc:
                 status = getattr(exc.response, "status_code", None)
                 if status in (404, 410):
