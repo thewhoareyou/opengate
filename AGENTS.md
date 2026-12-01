@@ -34,3 +34,15 @@ Run the app locally: `OPENGATE_DEV_MODE=1 .venv/bin/python run.py`
   `opengate/static/`.
 - Background notification tasks open their own DB session; never pass
   request-scoped sessions or ORM objects into them.
+
+## Web Push debugging (production)
+
+- Every send logs `webpush sent id=... endpoint=...<tail>`; the service worker posts
+  receipts (`received`, `shown`, `show-failed`, `active-after-2s`, `closed`) to
+  `/api/push/receipt`. Read them with:
+  `ssh ternbridge "sudo journalctl -u opengate --since '15 min ago' | grep -E 'webpush sent|push receipt'"`
+- `received` + `shown` with nothing visible on the phone = device/browser display problem,
+  not the server. Known case: Samsung Internet reports notifications shown but never
+  displays them — residents must use Chrome (Account page warns them).
+- pywebpush gotchas already fixed: pass a `Vapid` object (not PEM bytes), and override the
+  default TTL 0 (`ttl=900`, `Urgency: high`).

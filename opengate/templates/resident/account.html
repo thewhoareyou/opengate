@@ -105,6 +105,9 @@
     status.textContent = "This browser doesn't support push notifications — email notifications still work.";
     return;
   }
+  if (/SamsungBrowser/i.test(navigator.userAgent)) {
+    status.innerHTML = "<strong>Samsung Internet doesn't reliably display web app notifications</strong> — alerts can arrive without ever appearing. Open this page in <strong>Chrome</strong> instead (and install the app from Chrome's menu \u2192 Add to Home screen), then enable notifications there.";
+  }
   if (isIOS && !isStandalone) {
     status.innerHTML = "<strong>iPhone/iPad:</strong> first install the app — Share button → \u201cAdd to Home Screen\u201d — then open it from your home screen and return here to enable notifications.";
   }
@@ -161,6 +164,8 @@
     } catch (e) { d.worker_error = String(e.message || e); }
     const m = navigator.userAgent.match(/\(([^)]+)\)/);
     d.device = m ? m[1] : navigator.userAgent.slice(0, 60);
+    const b = navigator.userAgent.match(/(SamsungBrowser|Firefox|EdgA|OPR|Chrome)\/[\d]+/);
+    d.browser = b ? b[0] : "unknown";
     out.textContent = JSON.stringify(d, null, 1);
   }
 

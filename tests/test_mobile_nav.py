@@ -73,3 +73,9 @@ def test_test_notification_requires_auth_and_csrf(client):
     assert client.post("/resident/account/test-notification", follow_redirects=False).status_code in (303, 401, 403)
     login(client, "smith")
     assert client.post("/resident/account/test-notification", data={"_csrf": "wrong"}, follow_redirects=False).status_code in (400, 403)
+
+
+def test_account_page_warns_samsung_internet_users(client):
+    login(client, "smith")
+    html = client.get("/resident/account").text
+    assert "SamsungBrowser" in html and "Chrome" in html
