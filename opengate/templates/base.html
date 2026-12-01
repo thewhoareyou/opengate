@@ -31,6 +31,7 @@
 {% set i_bell = '<path d="M6 9.5a6 6 0 1 1 12 0c0 4.5 1.8 5.5 1.8 5.5H4.2s1.8-1 1.8-5.5"/><path d="M10.2 18.5a2 2 0 0 0 3.6 0"/>' %}
 {% set i_exit = '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><line x1="21" y1="12" x2="9" y2="12"/>' %}
 {% set i_menu = '<line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/>' %}
+{% set i_useradd = '<circle cx="10" cy="7.8" r="3.6"/><path d="M2.5 20.5c0-3.8 3.4-6 7.5-6 2 0 3.8.6 5 1.7"/><line x1="19" y1="15" x2="19" y2="21"/><line x1="16" y1="18" x2="22" y2="18"/>' %}
 {% set i_scan = '<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8"/><path d="M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8"/><path d="M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16"/><path d="M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><line x1="4" y1="12" x2="20" y2="12"/>' %}
 {% set i_list = '<line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/><circle cx="5" cy="6" r="0.9"/><circle cx="5" cy="12" r="0.9"/><circle cx="5" cy="18" r="0.9"/>' %}
 {% set i_grid = '<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>' %}
@@ -136,16 +137,36 @@
     </footer>
   </main>
 </div>
+{% if user and user.role == 'resident' %}
+<nav class="tabbar" aria-label="Quick actions">
+  <a class="tab{% if request.url.path == '/resident' %} active{% endif %}" href="/resident">{{ icon(i_home) }}<span>Home</span></a>
+  <a class="tab{% if request.url.path.startswith('/resident/visitors/temporary') %} active{% endif %}" href="/resident/visitors/temporary">{{ icon(i_useradd) }}<span>Add Visitor</span></a>
+  <a class="tab{% if request.url.path.startswith('/resident/notifications') %} active{% endif %}" href="/resident/notifications">{{ icon(i_bell) }}<span>Alerts</span></a>
+  <button type="button" class="tab" id="tabbar-menu" aria-label="Open menu" aria-expanded="false">{{ icon(i_menu) }}<span>Menu</span></button>
+</nav>
+{% endif %}
 <script>
 (function () {
-  var t = document.getElementById("nav-toggle");
-  if (!t) return;
-  t.addEventListener("click", function () {
-    var open = document.body.classList.toggle("nav-open");
-    t.setAttribute("aria-expanded", open ? "true" : "false");
+  var btns = [];
+  ["nav-toggle", "tabbar-menu"].forEach(function (id) {
+    var b = document.getElementById(id);
+    if (b) btns.push(b);
+  });
+  if (!btns.length) return;
+  btns.forEach(function (b) {
+    b.addEventListener("click", function () {
+      var open = document.body.classList.toggle("nav-open");
+      btns.forEach(function (x) { x.setAttribute("aria-expanded", open ? "true" : "false"); });
+      var m = document.getElementById("tabbar-menu");
+      if (m) m.classList.toggle("active", open);
+    });
   });
   var b = document.getElementById("nav-backdrop");
-  if (b) b.addEventListener("click", function () { document.body.classList.remove("nav-open"); });
+  if (b) b.addEventListener("click", function () {
+    document.body.classList.remove("nav-open");
+    var m = document.getElementById("tabbar-menu");
+    if (m) m.classList.remove("active");
+  });
 })();
 </script>
 </body>

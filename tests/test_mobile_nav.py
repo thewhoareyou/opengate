@@ -35,6 +35,27 @@ def test_login_page_has_no_hamburger(client):
     assert 'id="nav-toggle"' not in html, "no nav before authentication"
 
 
+def test_resident_bottom_tabbar(client):
+    login(client, "smith")
+    html = client.get("/resident").text
+    assert 'class="tabbar"' in html, "residents get a bottom tab bar on mobile"
+    for label in ("Home", "Add Visitor", "Alerts", "Menu"):
+        assert label in html
+    assert 'href="/resident/visitors/temporary"' in html, "Add Visitor goes straight to the add form"
+    assert 'href="/resident/notifications"' in html
+    assert 'id="tabbar-menu"' in html, "Menu tab opens the drawer"
+    script = html.split("<script>")[-1]
+    assert "tabbar-menu" in script, "Menu tab must be wired into the drawer toggle"
+
+
+def test_no_tabbar_for_guard_admin_or_anonymous(client):
+    assert 'class="tabbar"' not in client.get("/login").text
+    login(client, "guard")
+    assert 'class="tabbar"' not in client.get("/guard").text, "tab bar is resident-only for now"
+    login(client, "admin")
+    assert 'class="tabbar"' not in client.get("/admin").text
+
+
 def test_test_notification_fires_push_and_email(client, monkeypatch):
     login(client, "smith")
     with SessionLocal() as db:
