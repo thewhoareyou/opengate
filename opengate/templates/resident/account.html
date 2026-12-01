@@ -45,6 +45,10 @@
       <div id="push-block">
         <button type="button" id="push-enable" class="small secondary">Enable push notifications on this device</button>
         <p class="muted small" id="push-status">Instant alerts on this phone/computer when visitors arrive — no app store, no extra service.</p>
+        <details style="margin-top:0.4rem">
+          <summary class="muted small" style="cursor:pointer">Push diagnostics (for support)</summary>
+          <pre id="push-diag-out" class="muted small" style="white-space:pre-wrap; margin:0.4rem 0 0">reading…</pre>
+        </details>
       </div>
       <details style="margin-top:0.5rem">
         <summary class="muted small" style="cursor:pointer">Advanced: ntfy.sh topic instead</summary>
@@ -109,6 +113,24 @@
       const reg = await navigator.serviceWorker.getRegistration("/");
       return reg ? await reg.pushManager.getSubscription() : null;
     } catch (e) { return null; }
+  }
+
+  async function diag() {
+    const out = document.getElementById("push-diag-out");
+    if (!out) return;
+    const d = {};
+    d.permission = typeof Notification !== "undefined" ? Notification.permission : "no-api";
+    d.installed_app = !!(window.matchMedia("(display-mode: standalone)").matches || navigator.standalone);
+    try { d.system_state = (await navigator.permissions.query({name: "notifications"})).state; } catch (e) { d.system_state = "n/a"; }
+    try {
+      const reg = await navigator.serviceWorker.getRegistration("/");
+      d.worker = reg ? (reg.active ? reg.active.state : "registered-no-worker") : "none";
+      const sub = reg ? await reg.pushManager.getSubscription() : null;
+      d.subscription = sub ? "present" : "none";
+    } catch (e) { d.worker_error = String(e.message || e); }
+    const m = navigator.userAgent.match(/\(([^)]+)\)/);
+    d.device = m ? m[1] : navigator.userAgent.slice(0, 60);
+    out.textContent = JSON.stringify(d, null, 1);
   }
 
   async function refresh() {
@@ -199,6 +221,7 @@
   });
 
   refresh();
+  diag();
 })();
 </script>
 {% endblock %}
