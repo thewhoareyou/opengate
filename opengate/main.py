@@ -38,6 +38,24 @@ def create_app() -> FastAPI:
     def healthz():
         return {"ok": True}
 
+    @app.get("/manifest.json")
+    def pwa_manifest():
+        """Installable-web-app manifest, named for the deployment's community."""
+        return {
+            "name": f"{settings.community_name} — OpenGate",
+            "short_name": settings.community_name[:12],
+            "description": "Community visitor management",
+            "start_url": "/",
+            "scope": "/",
+            "display": "standalone",
+            "background_color": "#eef2f6",
+            "theme_color": "#1e88e5",
+            "icons": [
+                {"src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+                {"src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+            ],
+        }
+
     app.include_router(auth.router)
     app.include_router(resident.router)
     app.include_router(guard.router)
