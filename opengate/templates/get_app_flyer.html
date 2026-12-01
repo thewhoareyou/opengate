@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Get the {{ community_name }} app</title>
+  <style>
+    body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #111; max-width: 7in; margin: 0.6in auto; text-align: center; }
+    h1 { font-size: 30pt; margin: 0 0 6pt; }
+    .lead { font-size: 15pt; margin: 0 0 18pt; }
+    .qr svg { width: 3.2in; height: 3.2in; }
+    .url { font-size: 15pt; font-weight: 700; margin: 6pt 0 22pt; }
+    .cols { display: flex; gap: 0.4in; text-align: left; font-size: 12.5pt; }
+    .cols div { flex: 1; border: 1.5pt solid #ccc; border-radius: 10pt; padding: 10pt 14pt; }
+    h2 { font-size: 15pt; margin: 0 0 6pt; }
+    ol { margin: 0; padding-left: 18pt; }
+    li { margin-bottom: 4pt; }
+    .foot { margin-top: 22pt; font-size: 12pt; color: #444; }
+    @media print { .noprint { display: none; } body { margin: 0.4in auto; } }
+  </style>
+</head>
+<body>
+  <p class="noprint"><button onclick="window.print()">Print this flyer</button></p>
+  <h1>Get the {{ community_name }} app</h1>
+  <p class="lead">Add guests, see who arrived, and get an alert when a visitor is let in.</p>
+  <div class="qr">{{ qr|safe }}</div>
+  <p class="url">Point your phone's camera at the code, or visit {{ app_url.split('://')[1] }}</p>
+  <div class="cols">
+    <div>
+      <h2>iPhone</h2>
+      <ol>
+        <li>Open the link in <strong>Safari</strong></li>
+        <li>Tap <strong>Share</strong>, then <strong>Add to Home Screen</strong></li>
+        <li>Open the new icon and sign in</li>
+      </ol>
+    </div>
+    <div>
+      <h2>Android</h2>
+      <ol>
+        <li>Open the link in <strong>Chrome</strong></li>
+        <li>Tap <strong>Install the app</strong></li>
+        <li>Open the new icon and sign in</li>
+      </ol>
+    </div>
+  </div>
+  <p class="foot">Your sign-in comes from the community office. Questions? Stop by and we'll set it up with you.</p>
+</body>
+</html>

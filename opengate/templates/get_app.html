@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Get the {{ community_name }} app{% endblock %}
+{% block content %}
+<div class="card getapp">
+  <h1>Get the {{ community_name }} app</h1>
+  <p class="muted">Free. No app store and no account to create — your community office gives you your sign-in.</p>
+
+  <!-- Exactly one of these panels is shown, based on the phone and browser. -->
+  <div class="ga-panel" id="ga-android-chrome" hidden>
+    <button type="button" class="bigbtn ga-big" id="ga-install">Install the app</button>
+    <p class="muted small" id="ga-install-note">Tap the button, then tap <strong>Install</strong>.</p>
+    <ol class="ga-steps" id="ga-android-manual" hidden>
+      <li>Tap the <strong>&#8942;</strong> menu (three dots, top right)</li>
+      <li>Tap <strong>Add to Home screen</strong> or <strong>Install app</strong></li>
+      <li>Tap <strong>Install</strong></li>
+    </ol>
+  </div>
+
+  <div class="ga-panel" id="ga-android-other" hidden>
+    <p><strong>First, open this page in Chrome.</strong> Alerts don't work when the app is installed from this browser.</p>
+    <a class="btn bigbtn ga-big" id="ga-open-chrome" href="#">Open in Chrome</a>
+    <p class="muted small">Then tap <strong>Install the app</strong> on the page that opens.</p>
+  </div>
+
+  <div class="ga-panel" id="ga-ios-safari" hidden>
+    <ol class="ga-steps">
+      <li>Tap the <strong>Share</strong> button
+        <svg class="ga-share" viewBox="0 0 24 24" aria-label="Share icon"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 10H6v10h12V10h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+        at the bottom of the screen</li>
+      <li>Scroll down and tap <strong>Add to Home Screen</strong></li>
+      <li>Tap <strong>Add</strong> in the top corner</li>
+    </ol>
+    <p class="muted small">Then open the new <strong>{{ community_name }}</strong> icon on your home screen to sign in.</p>
+  </div>
+
+  <div class="ga-panel" id="ga-ios-other" hidden>
+    <p><strong>First, open this page in Safari</strong> (the blue compass app). iPhones can only install it from Safari.</p>
+    <button type="button" class="bigbtn ga-big" id="ga-copy">Copy the link</button>
+    <p class="muted small">Then open Safari, tap the address bar, and paste.</p>
+  </div>
+
+  <div class="ga-panel" id="ga-installed" hidden>
+    <p><strong>You're all set — the app is installed.</strong></p>
+    <a class="btn bigbtn ga-big" href="/resident/account#push-block">Turn on gate alerts</a>
+    <p class="muted small">Sign in if asked, then tap <strong>Enable push notifications</strong>.</p>
+  </div>
+
+  <div class="ga-panel" id="ga-done" hidden>
+    <p><strong>Installed!</strong> Find the <strong>{{ community_name }}</strong> icon on your home screen and open it to sign in.</p>
+  </div>
+
+  <div class="ga-panel" id="ga-desktop" hidden>
+    <p><strong>Point your phone's camera at this code</strong> and tap the link that appears.</p>
+    <div class="ga-qr">{{ qr|safe }}</div>
+    <p class="muted small">Or type this on your phone: <strong>{{ app_url.split('://')[1] }}</strong></p>
+  </div>
+
+  <p class="muted small ga-help">Stuck? Your community office can set it up with you in a minute. <a href="/login">Already have it? Sign in</a></p>
+</div>
+
+<script>
+(function () {
+  const ua = navigator.userAgent;
+  const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(ua);
+  const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  const isRealChrome = /Chrome\/\d/.test(ua) && !/SamsungBrowser|EdgA|OPR|YaBrowser|Firefox|wv\)/.test(ua);
+  const isSafari = isIOS && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(ua);
+  const show = id => { document.querySelectorAll(".ga-panel").forEach(p => p.hidden = p.id !== id); };
+
+  let panel = "ga-desktop";
+  if (standalone) panel = "ga-installed";
+  else if (isIOS) panel = isSafari ? "ga-ios-safari" : "ga-ios-other";
+  else if (isAndroid) panel = isRealChrome ? "ga-android-chrome" : "ga-android-other";
+  show(panel);
+
+  // Samsung Internet and other Android browsers: hand the page to Chrome; if
+  // Chrome isn't installed, Android falls back to its Play Store listing.
+  const chromeLink = document.getElementById("ga-open-chrome");
+  chromeLink.href = "intent://" + location.host + location.pathname +
+    "#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" +
+    encodeURIComponent("https://play.google.com/store/apps/details?id=com.android.chrome") + ";end";
+
+  // Android Chrome: one-tap install via the browser's own install prompt. If it
+  // never becomes available, fall back to the three menu steps.
+  let deferred = null;
+  const installBtn = document.getElementById("ga-install");
+  window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferred = e; });
+  setTimeout(() => {
+    if (!deferred && panel === "ga-android-chrome") {
+      installBtn.hidden = true;
+      document.getElementById("ga-install-note").hidden = true;
+      document.getElementById("ga-android-manual").hidden = false;
+    }
+  }, 2500);
+  installBtn.addEventListener("click", async () => {
+    if (!deferred) {
+      document.getElementById("ga-android-manual").hidden = false;
+      return;
+    }
+    deferred.prompt();
+    const choice = await deferred.userChoice;
+    deferred = null;
+    if (choice.outcome === "accepted") show("ga-done");
+  });
+  window.addEventListener("appinstalled", () => show("ga-done"));
+
+  document.getElementById("ga-copy").addEventListener("click", async e => {
+    try { await navigator.clipboard.writeText(location.href); e.target.textContent = "Copied! Now open Safari"; }
+    catch (err) { e.target.textContent = location.href; }
+  });
+})();
+</script>
+{% endblock %}

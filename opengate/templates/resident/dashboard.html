@@ -2,6 +2,32 @@
 {% block content %}
 <h1>{{ user.unit.label if user.unit else 'Home' }}</h1>
 
+<div class="card" id="alerts-nudge" hidden style="border-color:#9fc5e8; background:#f0f6fc">
+  <strong id="alerts-nudge-title">Get an alert on this phone when a visitor arrives</strong>
+  <p class="muted small" id="alerts-nudge-text" style="margin:0.3rem 0 0.6rem">One tap, then allow notifications.</p>
+  <a class="btn" id="alerts-nudge-btn" href="/resident/account#push-block">Turn on gate alerts</a>
+</div>
+<script>
+(async function () {
+  // Nudge only when this device could get alerts but doesn't yet.
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+  if (typeof Notification !== "undefined" && Notification.permission === "denied") return;
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration("/");
+    if (reg && await reg.pushManager.getSubscription()) return;
+  } catch (e) { return; }
+  if ((isIOS && !standalone) || /SamsungBrowser/i.test(navigator.userAgent)) {
+    document.getElementById("alerts-nudge-title").textContent = "Install the app to get visitor alerts on this phone";
+    document.getElementById("alerts-nudge-text").textContent = "It takes about 30 seconds.";
+    const b = document.getElementById("alerts-nudge-btn");
+    b.textContent = "Show me how"; b.href = "/get-app";
+  }
+  document.getElementById("alerts-nudge").hidden = false;
+})();
+</script>
+
 <div class="grid2">
   <div class="card">
     <h2>Authorized right now</h2>
