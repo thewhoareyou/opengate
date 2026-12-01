@@ -40,6 +40,12 @@ if [ ! -f /opt/ternbridge/opengate.env ]; then
         echo "OPENGATE_BASE_URL=https://app.ternbridge.app"
         echo "OPENGATE_SECURE_COOKIES=1"
         echo "TZ=America/New_York"
+        echo "SMTP_HOST="
+        echo "SMTP_PORT=587"
+        echo "SMTP_USER="
+        echo "SMTP_PASSWORD="
+        echo "SMTP_FROM="
+        echo "NTFY_BASE_URL=https://ntfy.sh"
     } | sudo tee /opt/ternbridge/opengate.env >/dev/null
     sudo chmod 600 /opt/ternbridge/opengate.env
     sudo chown "$USER":"$USER" /opt/ternbridge/opengate.env
