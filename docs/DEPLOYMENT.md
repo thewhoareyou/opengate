@@ -52,6 +52,10 @@ Enforce decent passwords when creating accounts.
 
 ## Setup steps
 
+For the Ternbridge-hosted Ubuntu/systemd deployment, use the operations
+runbook in [`../deploy/README.md`](../deploy/README.md). For a generic Docker
+installation, continue here:
+
 ```bash
 git clone <your-repo> opengate && cd opengate
 cp .env.example .env

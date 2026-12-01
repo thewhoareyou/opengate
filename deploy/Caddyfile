@@ -1,0 +1,16 @@
+ternbridge.app {
+	root * /opt/ternbridge/site
+	file_server
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+}
+
+www.ternbridge.app {
+	redir https://ternbridge.app{uri} permanent
+}
+
+app.ternbridge.app {
+	reverse_proxy 127.0.0.1:8788
+}

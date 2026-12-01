@@ -29,9 +29,14 @@ def create_app() -> FastAPI:
         secret_key=settings.secret_key,
         max_age=settings.session_max_age_days * 86400,
         same_site="lax",
+        https_only=settings.secure_cookies,
     )
 
     app.mount("/static", StaticFiles(directory=str(BASE_DIR / "opengate" / "static")), name="static")
+
+    @app.get("/healthz")
+    def healthz():
+        return {"ok": True}
 
     app.include_router(auth.router)
     app.include_router(resident.router)

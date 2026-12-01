@@ -35,6 +35,7 @@ class Settings:
                 )
         self.community_name = os.environ.get("OPENGATE_COMMUNITY_NAME", "Our Community")
         self.session_max_age_days = int(os.environ.get("OPENGATE_SESSION_DAYS", "14"))
+        self.secure_cookies = _bool("OPENGATE_SECURE_COOKIES", False)
 
         # SMTP (optional). If host is blank, email is disabled and logged instead.
         self.smtp_host = os.environ.get("SMTP_HOST", "")

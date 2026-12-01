@@ -1,0 +1,17 @@
+[Unit]
+Description=OpenGate visitor management
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/opt/ternbridge/app
+EnvironmentFile=/opt/ternbridge/opengate.env
+ExecStart=/opt/ternbridge/app/.venv/bin/uvicorn opengate.main:app --host 127.0.0.1 --port 8788
+Restart=always
+RestartSec=3
+User=__USER__
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
