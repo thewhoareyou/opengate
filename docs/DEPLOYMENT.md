@@ -91,8 +91,8 @@ docker compose logs opengate   # first-run admin password is printed ONCE here
 
 ## Backups
 
-The entire system state is `/data/opengate.db` in the container volume.
-Back it up with a cron job on the host:
+The entire system state is the SQLite file plus the resident-photos directory —
+both live in the container volume at `/data/`. Back them up with a cron job on the host:
 
 ```bash
 # daily, keeps 30 copies
@@ -101,7 +101,8 @@ cp /var/lib/docker/volumes/opengate_opengate-data/_data/opengate.db \
 ```
 
 Or use `sqlite3` online backup for zero risk of copying mid-write. Restore =
-stop container, replace file, start. Test a restore once before you trust it.
+stop container, replace the db file and photos directory, start. Test a restore
+once before you trust it.
 
 ## Updates
 

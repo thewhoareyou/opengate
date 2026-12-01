@@ -158,6 +158,7 @@ def add_user(
         User(
             username=username,
             password_hash=hash_password(password),
+            must_change_password=True,
             display_name=display_name.strip(),
             role=role,
             unit_id=unit_pk if role == ROLE_RESIDENT else None,
@@ -184,6 +185,7 @@ def reset_password(
     if target:
         password = secrets.token_urlsafe(9)
         target.password_hash = hash_password(password)
+        target.must_change_password = True
         db.commit()
         request.session["generated_password"] = {"username": target.username, "password": password}
         flash(request, f"Reset password for {target.username}")
@@ -399,3 +401,30 @@ def export_directory(user: User = Depends(require_admin), db: Session = Depends(
         for r in residents:
             rows.append([unit.label, r.display_name, r.email or "", r.phone or "", plates])
     return _csv_response("directory.csv", rows)
+
+
+# ---------- community settings (feature lockdowns) ----------
+
+@router.get("/settings")
+def settings_page(request: Request, user: User = Depends(require_admin), db: Session = Depends(get_db)):
+    from ..settings_store import ALL_FLAGS, is_enabled
+
+    flags = {key: is_enabled(db, key) for key in ALL_FLAGS}
+    return render(request, "admin/settings.html", user=user, flags=flags)
+
+
+@router.post("/settings")
+async def save_settings(
+    request: Request,
+    csrf: str = Form("", alias="_csrf"),
+    user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    from ..settings_store import ALL_FLAGS, set_enabled
+
+    verify_csrf(request, csrf)
+    form = await request.form()
+    for key in ALL_FLAGS:
+        set_enabled(db, key, key in form)
+    flash(request, "Community settings saved")
+    return RedirectResponse("/admin/settings", status_code=303)

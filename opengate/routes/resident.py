@@ -6,10 +6,12 @@ household information, vehicles, access history, account, and notification setti
 from datetime import datetime, time
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Form, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
+from datetime import timedelta
 
 from ..db import get_db, localnow
 from ..models import (
@@ -18,6 +20,8 @@ from ..models import (
     GUEST_PERMANENT,
     GUEST_TEMPORARY,
     ROLE_RESIDENT,
+    Contact,
+    EntryPass,
     Event,
     Guest,
     PassType,
@@ -26,7 +30,11 @@ from ..models import (
     Vehicle,
     Visit,
 )
+from ..notifications import send_pass_email
+import secrets as _secrets
+
 from ..security import hash_password, require_resident, verify_csrf, verify_password
+from ..settings_store import EDIT_INFO, EDIT_VEHICLES, EDIT_VISITORS, is_enabled
 from ..templating import flash, render
 
 router = APIRouter(prefix="/resident")
@@ -63,6 +71,22 @@ def _days_mask(form) -> Optional[str]:
     return "".join("1" if form.get(f"day_{d}") else "0" for d in WEEKDAY_FIELDS)
 
 
+PERMISSIONS = [
+    ("manage_visitors", "Manage visitors & events"),
+    ("manage_vehicles", "Manage vehicles"),
+    ("manage_info", "Edit household information"),
+    ("manage_contacts", "Manage contacts"),
+    ("manage_household", "Manage additional residents"),
+    ("view_history", "View access history"),
+]
+
+
+def _perm(user: User, permission: str) -> None:
+    """Additional residents can be restricted per-feature. Full-access users pass through."""
+    if not user.can(permission):
+        raise HTTPException(status_code=403, detail="Your account does not have permission for this")
+
+
 def _own_guest(db: Session, user: User, guest_id: int) -> Optional[Guest]:
     guest = db.get(Guest, guest_id)
     if guest and guest.unit_id == user.unit_id:
@@ -79,6 +103,23 @@ def _own_event(db: Session, user: User, event_id: int) -> Optional[Event]:
 
 def _pass_types(db: Session):
     return db.scalars(select(PassType).where(PassType.active).order_by(PassType.name)).all()
+
+
+def _email_contacts(db: Session, unit_id: int):
+    return db.scalars(
+        select(Contact).where(Contact.unit_id == unit_id, Contact.active, Contact.kind == "email")
+    ).all()
+
+
+def _selected_contact_ids(guest: Guest) -> list:
+    import json
+
+    if not guest or not guest.notify_contact_ids:
+        return []
+    try:
+        return [int(i) for i in json.loads(guest.notify_contact_ids)]
+    except (ValueError, TypeError):
+        return []
 
 
 # ---------- home ----------
@@ -109,6 +150,7 @@ def dashboard(request: Request, user: User = Depends(require_resident), db: Sess
 
 @router.get("/notifications")
 def notifications_page(request: Request, user: User = Depends(require_resident), db: Session = Depends(get_db)):
+    _perm(user, "view_history")
     visits = db.scalars(
         select(Visit).where(Visit.unit_id == user.unit_id).order_by(Visit.ts.desc()).limit(100)
     ).all()
@@ -126,6 +168,8 @@ def _visitors_page(request, user, db, kind: str):
     return render(
         request, "resident/visitors.html", user=user, guests=guests, kind=kind,
         pass_types=_pass_types(db), now=localnow(), weekday_fields=WEEKDAY_FIELDS,
+        email_contacts=_email_contacts(db, user.unit_id), selected_contact_ids=None,
+        edit_locked=not is_enabled(db, EDIT_VISITORS),
     )
 
 
@@ -165,6 +209,10 @@ async def add_visitor(
     db: Session = Depends(get_db),
 ):
     verify_csrf(request, csrf)
+    _perm(user, "manage_visitors")
+    if not is_enabled(db, EDIT_VISITORS):
+        flash(request, "Adding/editing visitors has been disabled by your community", "error")
+        return RedirectResponse("/resident", status_code=303)
     if kind not in (GUEST_TEMPORARY, GUEST_PERMANENT, GUEST_DENIED):
         kind = GUEST_TEMPORARY
     back = f"/resident/visitors/{kind}"
@@ -173,32 +221,172 @@ async def add_visitor(
         flash(request, "Visitor name is required", "error")
         return RedirectResponse(back, status_code=303)
 
-    try:
-        pt_id = int(pass_type_id) if pass_type_id else None
-    except ValueError:
-        pt_id = None
-
-    guest = Guest(
-        unit_id=user.unit_id,
-        name=name,
-        kind=kind,
-        pass_type_id=pt_id,
-        valid_from=_parse_dt(valid_from) if kind == GUEST_TEMPORARY else None,
-        valid_until=_parse_dt(valid_until) if kind == GUEST_TEMPORARY else None,
-        start_time=_parse_time(start_time),
-        end_time=_parse_time(end_time),
-        days_mask=_days_mask(await request.form()),
-        plate=plate.strip().upper() or None,
-        license_number=license_number.strip() or None,
-        visitor_email=visitor_email.strip() or None,
-        notes=notes.strip() or None,
-        one_time=(one_time is not None) and kind == GUEST_TEMPORARY,
-        notify=notify is not None,
+    form = await request.form()
+    guest = Guest(unit_id=user.unit_id, kind=kind)
+    _apply_guest_form(
+        guest, form, name=name, pass_type_id=pass_type_id, valid_from=valid_from,
+        valid_until=valid_until, start_time=start_time, end_time=end_time,
+        plate=plate, license_number=license_number, visitor_email=visitor_email,
+        notes=notes, one_time=one_time, notify=notify,
     )
     db.add(guest)
     db.commit()
     flash(request, f"Added {name} to your {kind} visitors list")
     return RedirectResponse(back, status_code=303)
+
+
+def _apply_guest_form(
+    guest: Guest, form, *, name, pass_type_id, valid_from, valid_until,
+    start_time, end_time, plate, license_number, visitor_email, notes, one_time, notify,
+) -> None:
+    """Shared parsing for add/edit. Checkbox absence semantics matter:
+    unchecked HTML checkboxes submit nothing, so callers must pass the raw form."""
+    try:
+        pt_id = int(pass_type_id) if pass_type_id else None
+    except ValueError:
+        pt_id = None
+    guest.name = name.strip()
+    guest.pass_type_id = pt_id
+    guest.valid_from = _parse_dt(valid_from) if guest.kind == GUEST_TEMPORARY else None
+    guest.valid_until = _parse_dt(valid_until) if guest.kind == GUEST_TEMPORARY else None
+    guest.start_time = _parse_time(start_time)
+    guest.end_time = _parse_time(end_time)
+    guest.days_mask = _days_mask(form)
+    guest.plate = plate.strip().upper() or None
+    guest.license_number = license_number.strip() or None
+    guest.visitor_email = visitor_email.strip() or None
+    guest.notes = notes.strip() or None
+    guest.one_time = (one_time is not None) and guest.kind == GUEST_TEMPORARY
+    guest.notify = notify is not None
+    # per-contact routing: checkboxes contact_<id>; absent section = default routing
+    import json
+
+    contact_ids = [int(k.split("_")[1]) for k in form.keys() if k.startswith("contact_") and k.split("_")[1].isdigit()]
+    if contact_ids:
+        guest.notify_contact_ids = json.dumps(contact_ids)
+
+
+# ---------- visitor editing ----------
+
+@router.get("/visitors/{guest_id}/edit")
+def edit_visitor_form(
+    request: Request, guest_id: int,
+    user: User = Depends(require_resident), db: Session = Depends(get_db),
+):
+    guest = _own_guest(db, user, guest_id)
+    if not guest or guest.event_id:
+        return RedirectResponse("/resident", status_code=303)
+    return render(
+        request, "resident/visitor_edit.html", user=user, g=guest, kind=guest.kind,
+        pass_types=_pass_types(db), weekday_fields=WEEKDAY_FIELDS,
+        email_contacts=_email_contacts(db, user.unit_id),
+        selected_contact_ids=_selected_contact_ids(guest),
+    )
+
+
+@router.post("/visitors/{guest_id}/edit")
+async def edit_visitor(
+    request: Request,
+    guest_id: int,
+    name: str = Form(...),
+    pass_type_id: str = Form(""),
+    valid_from: str = Form(""),
+    valid_until: str = Form(""),
+    start_time: str = Form(""),
+    end_time: str = Form(""),
+    plate: str = Form(""),
+    license_number: str = Form(""),
+    visitor_email: str = Form(""),
+    notes: str = Form(""),
+    one_time: Optional[str] = Form(None),
+    notify: Optional[str] = Form(None),
+    csrf: str = Form("", alias="_csrf"),
+    user: User = Depends(require_resident),
+    db: Session = Depends(get_db),
+):
+    verify_csrf(request, csrf)
+    _perm(user, "manage_visitors")
+    if not is_enabled(db, EDIT_VISITORS):
+        flash(request, "Adding/editing visitors has been disabled by your community", "error")
+        return RedirectResponse("/resident", status_code=303)
+    guest = _own_guest(db, user, guest_id)
+    if not guest:
+        return RedirectResponse("/resident", status_code=303)
+    back = f"/resident/visitors/{guest.kind}"
+    if not name.strip():
+        flash(request, "Visitor name is required", "error")
+        return RedirectResponse(back, status_code=303)
+    _apply_guest_form(
+        guest, await request.form(), name=name, pass_type_id=pass_type_id,
+        valid_from=valid_from, valid_until=valid_until, start_time=start_time,
+        end_time=end_time, plate=plate, license_number=license_number,
+        visitor_email=visitor_email, notes=notes, one_time=one_time, notify=notify,
+    )
+    db.commit()
+    flash(request, f"Updated {guest.name}")
+    return RedirectResponse(back, status_code=303)
+
+
+# ---------- resident-issued e-passes ----------
+
+@router.post("/visitors/{guest_id}/send-pass")
+def send_visitor_pass(
+    request: Request,
+    guest_id: int,
+    csrf: str = Form("", alias="_csrf"),
+    user: User = Depends(require_resident),
+    db: Session = Depends(get_db),
+):
+    from fastapi import BackgroundTasks
+    verify_csrf(request, csrf)
+    _perm(user, "manage_visitors")
+    guest = _own_guest(db, user, guest_id)
+    back = f"/resident/visitors/{guest.kind}" if guest else "/resident"
+    if not guest or guest.event_id or guest.is_denied:
+        return RedirectResponse(back, status_code=303)
+    if not guest.visitor_email:
+        flash(request, f"Add an email address for {guest.name} first (edit visitor)", "error")
+        return RedirectResponse(back, status_code=303)
+    # expiry: pass type validity if set, else the visitor's own window end, else 48h
+    if guest.pass_type:
+        expiry = localnow() + timedelta(hours=guest.pass_type.validity_hours)
+    elif guest.valid_until:
+        expiry = guest.valid_until
+    else:
+        expiry = localnow() + timedelta(hours=48)
+    entry_pass = EntryPass(
+        unit_id=user.unit_id, guest_id=guest.id, visitor_name=guest.name,
+        visitor_plate=guest.plate, pass_type_id=guest.pass_type_id,
+        created_by_id=user.id, expires_at=expiry,
+    )
+    db.add(entry_pass)
+    db.commit()
+    if send_pass_email(guest.visitor_email, guest.name, user.unit.label, entry_pass.code, expiry):
+        flash(request, f"E-pass emailed to {guest.visitor_email}")
+    else:
+        flash(request, f"Pass created (code {entry_pass.code}) but email is not configured — share the code with your visitor", "warning")
+    return RedirectResponse(back, status_code=303)
+
+
+# ---------- previous visitors ----------
+
+@router.get("/visitors/previous")
+def previous_visitors(request: Request, user: User = Depends(require_resident), db: Session = Depends(get_db)):
+    now = localnow()
+    guests = db.scalars(
+        select(Guest).where(Guest.unit_id == user.unit_id).order_by(Guest.name)
+    ).all()
+    # "previous" = inactive, expired temporary, or consumed one-time passes
+    previous = [
+        g for g in guests
+        if not g.active
+        or (g.one_time and g.used_at)
+        or (g.kind == GUEST_TEMPORARY and g.valid_until and g.valid_until < now)
+    ]
+    return render(
+        request, "resident/previous.html", user=user, guests=previous,
+        now=now, weekday_fields=WEEKDAY_FIELDS,
+    )
 
 
 @router.post("/visitors/{guest_id}/toggle")
@@ -210,6 +398,7 @@ def toggle_guest(
     db: Session = Depends(get_db),
 ):
     verify_csrf(request, csrf)
+    _perm(user, "manage_visitors")
     guest = _own_guest(db, user, guest_id)
     if guest:
         guest.active = not guest.active
@@ -230,6 +419,7 @@ def delete_guest(
     db: Session = Depends(get_db),
 ):
     verify_csrf(request, csrf)
+    _perm(user, "manage_visitors")
     guest = _own_guest(db, user, guest_id)
     if guest:
         kind = guest.kind
@@ -241,6 +431,67 @@ def delete_guest(
             return RedirectResponse(f"/resident/events/{event_id}", status_code=303)
         return RedirectResponse(f"/resident/visitors/{kind}", status_code=303)
     return RedirectResponse("/resident", status_code=303)
+
+
+# ---------- contacts (My Contacts) ----------
+
+def _unit_contacts(db: Session, unit_id: int):
+    return db.scalars(
+        select(Contact).where(Contact.unit_id == unit_id, Contact.active).order_by(Contact.is_primary.desc(), Contact.label)
+    ).all()
+
+
+@router.get("/contacts")
+def contacts_page(request: Request, user: User = Depends(require_resident), db: Session = Depends(get_db)):
+    return render(request, "resident/contacts.html", user=user, contacts=_unit_contacts(db, user.unit_id))
+
+
+@router.post("/contacts/add")
+def add_contact(
+    request: Request,
+    label: str = Form(...),
+    kind: str = Form("mobile"),
+    value: str = Form(...),
+    is_primary: Optional[str] = Form(None),
+    csrf: str = Form("", alias="_csrf"),
+    user: User = Depends(require_resident),
+    db: Session = Depends(get_db),
+):
+    verify_csrf(request, csrf)
+    _perm(user, "manage_contacts")
+    if kind not in ("mobile", "landline", "email"):
+        kind = "mobile"
+    if not label.strip() or not value.strip():
+        flash(request, "Label and value are required", "error")
+        return RedirectResponse("/resident/contacts", status_code=303)
+    if is_primary:
+        for c in _unit_contacts(db, user.unit_id):
+            c.is_primary = False
+    db.add(Contact(
+        unit_id=user.unit_id, label=label.strip(), kind=kind,
+        value=value.strip(), is_primary=is_primary is not None,
+    ))
+    db.commit()
+    flash(request, f"Added contact {label.strip()}")
+    return RedirectResponse("/resident/contacts", status_code=303)
+
+
+@router.post("/contacts/{contact_id}/delete")
+def delete_contact(
+    request: Request,
+    contact_id: int,
+    csrf: str = Form("", alias="_csrf"),
+    user: User = Depends(require_resident),
+    db: Session = Depends(get_db),
+):
+    verify_csrf(request, csrf)
+    _perm(user, "manage_contacts")
+    contact = db.get(Contact, contact_id)
+    if contact and contact.unit_id == user.unit_id:
+        contact.active = False
+        db.commit()
+        flash(request, f"Removed contact {contact.label}")
+    return RedirectResponse("/resident/contacts", status_code=303)
 
 
 # ---------- events ----------
@@ -270,6 +521,10 @@ def add_event(
     db: Session = Depends(get_db),
 ):
     verify_csrf(request, csrf)
+    _perm(user, "manage_visitors")
+    if not is_enabled(db, EDIT_VISITORS):
+        flash(request, "Adding/editing visitors has been disabled by your community", "error")
+        return RedirectResponse("/resident", status_code=303)
     name = name.strip()
     if not name:
         flash(request, "Event name is required", "error")
@@ -320,6 +575,10 @@ def add_event_guests(
     db: Session = Depends(get_db),
 ):
     verify_csrf(request, csrf)
+    _perm(user, "manage_visitors")
+    if not is_enabled(db, EDIT_VISITORS):
+        flash(request, "Adding/editing visitors has been disabled by your community", "error")
+        return RedirectResponse("/resident", status_code=303)
     event = _own_event(db, user, event_id)
     if event:
         added = 0
@@ -343,6 +602,7 @@ def delete_event(
     db: Session = Depends(get_db),
 ):
     verify_csrf(request, csrf)
+    _perm(user, "manage_visitors")
     event = _own_event(db, user, event_id)
     if event:
         for guest in db.scalars(select(Guest).where(Guest.event_id == event.id)).all():
@@ -360,7 +620,8 @@ def vehicles_page(request: Request, user: User = Depends(require_resident), db: 
     vehicles = db.scalars(
         select(Vehicle).where(Vehicle.unit_id == user.unit_id).order_by(Vehicle.active.desc(), Vehicle.plate)
     ).all()
-    return render(request, "resident/vehicles.html", user=user, vehicles=vehicles)
+    return render(request, "resident/vehicles.html", user=user, vehicles=vehicles,
+                  edit_locked=not is_enabled(db, EDIT_VEHICLES))
 
 
 @router.post("/vehicles/add")
@@ -373,6 +634,10 @@ def add_vehicle(
     db: Session = Depends(get_db),
 ):
     verify_csrf(request, csrf)
+    _perm(user, "manage_vehicles")
+    if not is_enabled(db, EDIT_VEHICLES):
+        flash(request, "Adding vehicles has been disabled by your community", "error")
+        return RedirectResponse("/resident/vehicles", status_code=303)
     plate = plate.strip().upper()
     if not plate:
         flash(request, "Plate is required", "error")
@@ -392,6 +657,7 @@ def delete_vehicle(
     db: Session = Depends(get_db),
 ):
     verify_csrf(request, csrf)
+    _perm(user, "manage_vehicles")
     vehicle = db.get(Vehicle, vehicle_id)
     if vehicle and vehicle.unit_id == user.unit_id:
         db.delete(vehicle)
@@ -403,8 +669,9 @@ def delete_vehicle(
 # ---------- household information ----------
 
 @router.get("/information")
-def information_page(request: Request, user: User = Depends(require_resident)):
-    return render(request, "resident/information.html", user=user)
+def information_page(request: Request, user: User = Depends(require_resident), db: Session = Depends(get_db)):
+    return render(request, "resident/information.html", user=user,
+                  edit_locked=not is_enabled(db, EDIT_INFO))
 
 
 @router.post("/information")
@@ -420,6 +687,10 @@ def save_information(
     db: Session = Depends(get_db),
 ):
     verify_csrf(request, csrf)
+    _perm(user, "manage_info")
+    if not is_enabled(db, EDIT_INFO):
+        flash(request, "Editing household information has been disabled by your community", "error")
+        return RedirectResponse("/resident/information", status_code=303)
     unit = db.get(Unit, user.unit_id)
     if unit:
         unit.secret_word = secret_word.strip() or None
@@ -436,6 +707,7 @@ def save_information(
 
 @router.get("/history")
 def history(request: Request, user: User = Depends(require_resident), db: Session = Depends(get_db)):
+    _perm(user, "view_history")
     visits = db.scalars(
         select(Visit).where(Visit.unit_id == user.unit_id).order_by(Visit.ts.desc()).limit(200)
     ).all()
@@ -494,6 +766,7 @@ def change_password(
         flash(request, "New password must be at least 8 characters", "error")
     else:
         user.password_hash = hash_password(new_password)
+        user.must_change_password = False
         db.commit()
         flash(request, "Password changed")
     return RedirectResponse("/resident/account", status_code=303)
@@ -512,3 +785,147 @@ def directory(request: Request, user: User = Depends(require_resident), db: Sess
         ]
         rows.append({"unit": unit, "residents": visible})
     return render(request, "resident/directory.html", user=user, rows=rows)
+
+
+# ---------- additional residents (household sub-accounts) ----------
+
+@router.get("/household")
+def household_page(request: Request, user: User = Depends(require_resident), db: Session = Depends(get_db)):
+    members = [u for u in user.unit.residents if u.role == ROLE_RESIDENT]
+    members.sort(key=lambda u: (u.id != user.id, u.display_name))
+    generated = request.session.pop("generated_password", None)
+    return render(
+        request, "resident/household.html", user=user, members=members,
+        permissions=PERMISSIONS, generated=generated,
+    )
+
+
+@router.post("/household/add")
+async def add_household_member(
+    request: Request,
+    username: str = Form(...),
+    display_name: str = Form(...),
+    relation: str = Form(""),
+    email: str = Form(""),
+    csrf: str = Form("", alias="_csrf"),
+    user: User = Depends(require_resident),
+    db: Session = Depends(get_db),
+):
+    verify_csrf(request, csrf)
+    _perm(user, "manage_household")
+    username = username.strip().lower()
+    if not username or not display_name.strip():
+        flash(request, "Username and name are required", "error")
+        return RedirectResponse("/resident/household", status_code=303)
+    if db.scalar(select(User).where(User.username == username)):
+        flash(request, f"Username {username} is taken", "error")
+        return RedirectResponse("/resident/household", status_code=303)
+    import json
+
+    form = await request.form()
+    perms = {key: (f"perm_{key}" in form) for key, _label in PERMISSIONS}
+    password = _secrets.token_urlsafe(9)
+    member = User(
+        username=username,
+        password_hash=hash_password(password),
+        must_change_password=True,
+        display_name=display_name.strip(),
+        role=ROLE_RESIDENT,
+        unit_id=user.unit_id,
+        email=email.strip() or None,
+        relation=relation.strip() or None,
+        permissions=json.dumps(perms),
+    )
+    db.add(member)
+    db.commit()
+    request.session["generated_password"] = {"username": username, "password": password}
+    flash(request, f"Added {display_name.strip()} — give them the one-time password below")
+    return RedirectResponse("/resident/household", status_code=303)
+
+
+@router.post("/household/{member_id}/permissions")
+async def update_member_permissions(
+    request: Request,
+    member_id: int,
+    csrf: str = Form("", alias="_csrf"),
+    user: User = Depends(require_resident),
+    db: Session = Depends(get_db),
+):
+    verify_csrf(request, csrf)
+    _perm(user, "manage_household")
+    import json
+
+    member = db.get(User, member_id)
+    if not member or member.unit_id != user.unit_id or member.role != ROLE_RESIDENT:
+        return RedirectResponse("/resident/household", status_code=303)
+    if member.id == user.id:
+        flash(request, "You always have full access to your own account", "warning")
+        return RedirectResponse("/resident/household", status_code=303)
+    form = await request.form()
+    perms = {key: (f"perm_{key}" in form) for key, _label in PERMISSIONS}
+    member.permissions = json.dumps(perms)
+    db.commit()
+    flash(request, f"Updated permissions for {member.display_name}")
+    return RedirectResponse("/resident/household", status_code=303)
+
+
+@router.post("/household/{member_id}/toggle")
+def toggle_household_member(
+    request: Request,
+    member_id: int,
+    csrf: str = Form("", alias="_csrf"),
+    user: User = Depends(require_resident),
+    db: Session = Depends(get_db),
+):
+    verify_csrf(request, csrf)
+    _perm(user, "manage_household")
+    member = db.get(User, member_id)
+    if member and member.unit_id == user.unit_id and member.id != user.id and member.role == ROLE_RESIDENT:
+        member.active = not member.active
+        db.commit()
+        flash(request, f"{'Reactivated' if member.active else 'Deactivated'} {member.display_name}")
+    return RedirectResponse("/resident/household", status_code=303)
+
+
+# ---------- resident photo ----------
+
+_ALLOWED_PHOTO_TYPES = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
+_MAX_PHOTO_BYTES = 5 * 1024 * 1024
+
+
+@router.post("/account/photo")
+async def upload_photo(
+    request: Request,
+    csrf: str = Form("", alias="_csrf"),
+    user: User = Depends(require_resident),
+    db: Session = Depends(get_db),
+):
+    from pathlib import Path
+
+    from ..config import settings
+
+    verify_csrf(request, csrf)
+    form = await request.form()
+    upload = form.get("photo")
+    if not upload or not hasattr(upload, "content_type"):
+        flash(request, "Choose a photo file first", "error")
+        return RedirectResponse("/resident/account", status_code=303)
+    ext = _ALLOWED_PHOTO_TYPES.get(upload.content_type)
+    if not ext:
+        flash(request, "Photo must be JPEG, PNG or WebP", "error")
+        return RedirectResponse("/resident/account", status_code=303)
+    data = await upload.read()
+    if len(data) > _MAX_PHOTO_BYTES:
+        flash(request, "Photo must be under 5 MB", "error")
+        return RedirectResponse("/resident/account", status_code=303)
+    photos_dir = Path(settings.photos_dir)
+    photos_dir.mkdir(parents=True, exist_ok=True)
+    filename = f"{user.id}{ext}"
+    # remove any prior photo with a different extension
+    for old in photos_dir.glob(f"{user.id}.*"):
+        old.unlink()
+    (photos_dir / filename).write_bytes(data)
+    user.photo_filename = filename
+    db.commit()
+    flash(request, "Photo updated — the guard can use it to verify you")
+    return RedirectResponse("/resident/account", status_code=303)

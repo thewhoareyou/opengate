@@ -1,13 +1,13 @@
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Form, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..models import ROLE_ADMIN, ROLE_GUARD, User
-from ..security import get_current_user, login_user, logout_user, verify_csrf, verify_password
+from ..security import get_current_user, hash_password, login_user, logout_user, require_user, verify_csrf, verify_password
 from ..templating import flash, render
 
 router = APIRouter()
@@ -59,3 +59,52 @@ def logout(request: Request, csrf: str = Form("", alias="_csrf")):
     verify_csrf(request, csrf)
     logout_user(request)
     return RedirectResponse("/login", status_code=303)
+
+
+@router.get("/change-password")
+def change_password_form(request: Request, user: User = Depends(get_current_user)):
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    return render(request, "change_password.html")
+
+
+@router.post("/change-password")
+def change_password_submit(
+    request: Request,
+    new_password: str = Form(...),
+    csrf: str = Form("", alias="_csrf"),
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    verify_csrf(request, csrf)
+    if len(new_password) < 8:
+        flash(request, "New password must be at least 8 characters", "error")
+        return RedirectResponse("/change-password", status_code=303)
+    user.password_hash = hash_password(new_password)
+    user.must_change_password = False
+    db.commit()
+    flash(request, "Password updated")
+    return RedirectResponse(role_home(user), status_code=303)
+
+
+@router.get("/photos/{user_id}")
+def resident_photo(user_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """Serve a resident photo. Guards/admins verify identity; residents see their own."""
+    from pathlib import Path
+
+    from fastapi.responses import FileResponse
+
+    from ..config import settings
+    from ..models import ROLE_RESIDENT
+
+    subject = db.get(User, user_id)
+    if not subject or not subject.photo_filename:
+        raise HTTPException(status_code=404)
+    is_self = user.id == user_id
+    same_unit = user.role == ROLE_RESIDENT and user.unit_id and user.unit_id == subject.unit_id
+    if not (is_self or user.is_guard or same_unit):
+        raise HTTPException(status_code=403)
+    path = Path(settings.photos_dir) / subject.photo_filename
+    if not path.exists():
+        raise HTTPException(status_code=404)
+    return FileResponse(path)

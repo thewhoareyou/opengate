@@ -131,11 +131,9 @@ Each version converts to the MIT license four years after its release. See
 
 ## Honest roadmap (not in this version)
 
+- SMS/text-message notifications — the one channel with hard ongoing cost (Twilio et al.); email and ntfy push are free
 - Camera-based pass scanning in the browser (currently: scanner hardware or typing)
 - Kiosk mode (self-service visitor tablet)
-- Multiple household contacts with per-visitor routing (we offer per-visitor mute + per-resident prefs instead)
-- Granular per-resident permissions & community-level feature lockdowns
-- Household sub-accounts with relation labels (use separate full accounts today)
 - Telephone entry integration (e.g. Twilio "dial 9 to open") — costs money, needs hardware analysis
 - Native mobile apps, license imaging, RFID integration, guard photo capture
 - Multi-community support for guard companies

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Previous Visitors</h1>
+<div class="card">
+  <p class="muted small">Visitors whose window has passed, whose one-time pass was used, or who are deactivated.
+     Reactivate or edit them to make them valid again.</p>
+  {% if guests %}
+  <table>
+    <tr><th>Name</th><th>List</th><th>Why previous</th><th></th></tr>
+    {% for g in guests %}
+    <tr>
+      <td><strong>{{ g.name }}</strong></td>
+      <td class="small muted">{{ g.kind }}{% if g.event_id %} (event){% endif %}</td>
+      <td class="small muted">
+        {% if not g.active %}deactivated
+        {% elif g.one_time and g.used_at %}one-time pass used {{ g.used_at.strftime('%b %d') }}
+        {% else %}window ended {{ g.valid_until.strftime('%b %d') if g.valid_until else '' }}{% endif %}
+      </td>
+      <td class="right actions">
+        {% if not g.event_id %}
+        <a class="btn small secondary" href="/resident/visitors/{{ g.id }}/edit">Edit</a>
+        {% endif %}
+        <form class="inline" method="post" action="/resident/visitors/{{ g.id }}/toggle">
+          <input type="hidden" name="_csrf" value="{{ csrf }}">
+          <button type="submit" class="small secondary">{{ 'Reactivate' if not g.active else 'Deactivate' }}</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No previous visitors.</p>{% endif %}
+</div>
+{% endblock %}

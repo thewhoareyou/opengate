@@ -21,6 +21,11 @@ def _unit_info(unit: Unit) -> dict:
         "pets": unit.pets or "",
         "resident_note": unit.resident_note or "",
         "directions": unit.directions or "",
+        "call_in_pins": [
+            f"{r.display_name}: {r.call_in_pin}"
+            for r in unit.residents
+            if r.active and r.call_in_pin
+        ],
     }
 
 
@@ -80,6 +85,7 @@ def search(
                 "type": "resident",
                 "unit_id": r.unit_id,
                 "visitor_name": "",
+                "photo_url": f"/photos/{r.id}" if r.photo_filename else "",
                 "label": r.display_name,
                 "sublabel": f"resident, {r.unit.label if r.unit else ''}",
                 "authorized": True,

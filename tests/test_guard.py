@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 from opengate.db import SessionLocal, localnow
-from opengate.models import EntryPass, Guest, Unit, Visit
+from opengate.models import EntryPass, Guest, Unit, User, Visit
 from sqlalchemy import select
 from tests.conftest import csrf, login
 
@@ -413,3 +413,15 @@ def test_notify_arrival_runs_without_error(client):
         follow_redirects=False,
     )
     assert resp.status_code == 303  # background task executes inline in tests; no exception
+
+
+def test_search_exposes_call_in_pin(client):
+    login(client, "guard")
+    with SessionLocal() as db:
+        unit = db.scalar(select(Unit).where(Unit.label == "101 Oak Ln"))
+        smith = db.scalar(select(User).where(User.username == "smith"))
+        smith.call_in_pin = "4471"
+        db.commit()
+    hits = client.get("/api/search?q=oak").json()["results"]
+    hit = next(h for h in hits if h.get("unit_info"))
+    assert "4471" in hit["unit_info"]["call_in_pins"][0]
