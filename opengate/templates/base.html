@@ -7,62 +7,90 @@
   <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
+{% macro icon(paths, color='') %}
+<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="{{ color or 'currentColor' }}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ paths|safe }}</svg>
+{% endmacro %}
+
+{% set i_home = '<path d="M3 11l9-8 9 8"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/>' %}
+{% set i_shield = '<path d="M12 3l7 2.5V11c0 4.8-3.4 8-7 9.5-3.6-1.5-7-4.7-7-9.5V5.5z"/>' %}
+{% set i_info = '<circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16.5"/><line x1="12" y1="7.5" x2="12" y2="7.6"/>' %}
+{% set i_car = '<path d="M4 15.5v-3l1.8-4.5h12.4L20 12.5v3"/><path d="M4 15.5h16"/><circle cx="7.5" cy="16.5" r="1.7"/><circle cx="16.5" cy="16.5" r="1.7"/>' %}
+{% set i_person = '<circle cx="12" cy="7.8" r="3.6"/><path d="M4.5 20.5c0-3.8 3.4-6 7.5-6s7.5 2.2 7.5 6"/>' %}
+{% set i_cal = '<rect x="3" y="5" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/>' %}
+{% set i_clock = '<circle cx="12" cy="12" r="9"/><path d="M12 7v5.2l3.2 2.8"/>' %}
+{% set i_book = '<path d="M4 5.5c2.8-1 5.2-1 8 .8v12.9c-2.8-1.8-5.2-1.8-8-.9z"/><path d="M20 5.5c-2.8-1-5.2-1-8 .8v12.9c2.8-1.8 5.2-1.8 8-.9z"/>' %}
+{% set i_bell = '<path d="M6 9.5a6 6 0 1 1 12 0c0 4.5 1.8 5.5 1.8 5.5H4.2s1.8-1 1.8-5.5"/><path d="M10.2 18.5a2 2 0 0 0 3.6 0"/>' %}
+{% set i_exit = '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><line x1="21" y1="12" x2="9" y2="12"/>' %}
+
+{% macro sideitem(href, label, paths, color='') %}
+<a href="{{ href }}" class="side-link{% if (href == '/resident' and request.url.path == '/resident') or (href != '/resident' and request.url.path.startswith(href)) %} active{% endif %}">
+  {{ icon(paths, color) }}<span>{{ label }}</span>
+</a>
+{% endmacro %}
+
 <header class="topbar">
-  <div class="brand"><a href="/">OpenGate</a><span class="community">{{ community_name }}</span></div>
+  <a class="brand" href="/">OpenGate</a>
   {% if user %}
-  <nav>
-    {% if user.role == 'resident' %}
-      <a href="/resident">Home</a>
-      <a href="/resident/notifications">Notifications</a>
-      <a href="/resident/visitors/temporary">Temporary Visitors</a>
-      <a href="/resident/visitors/permanent">Permanent Visitors</a>
-      <a href="/resident/events">Events</a>
-      <a href="/resident/visitors/denied">Denied Visitors</a>
-      <a href="/resident/vehicles">My Vehicles</a>
-      <a href="/resident/information">My Information</a>
-      <a href="/resident/history">Access History</a>
-      <a href="/resident/directory">Directory</a>
-      <a href="/resident/account">Account</a>
-    {% elif user.role == 'guard' %}
-      <a href="/guard">Check-in</a>
-      <a href="/guard/scan">Scan pass</a>
-      <a href="/guard/log">Daily log</a>
-    {% endif %}
-    {% if user.role == 'admin' %}
-      <a href="/admin">Dashboard</a>
-      <a href="/admin/units">Units</a>
-      <a href="/admin/users">Users</a>
-      <a href="/admin/import">Import</a>
-      <a href="/admin/pass-types">Pass types</a>
-      <a href="/admin/blasts">Blasts</a>
-      <a href="/admin/reports">Reports</a>
-      <a href="/guard">Guard view</a>
-    {% endif %}
+  <span class="community">{{ community_name }}</span>
+  {% if user.role == 'guard' %}
+  <nav class="topnav">
+    <a href="/guard">Check-in</a>
+    <a href="/guard/scan">Scan pass</a>
+    <a href="/guard/log">Daily log</a>
   </nav>
-  <div class="whoami">
-    <span>{{ user.display_name }}</span>
-    <form method="post" action="/logout" class="inline">
-      <input type="hidden" name="_csrf" value="{{ csrf }}">
-      <button type="submit" class="linkish">Log out</button>
-    </form>
-  </div>
+  {% elif user.role == 'admin' %}
+  <nav class="topnav">
+    <a href="/admin">Dashboard</a>
+    <a href="/admin/units">Units</a>
+    <a href="/admin/users">Users</a>
+    <a href="/admin/import">Import</a>
+    <a href="/admin/pass-types">Pass types</a>
+    <a href="/admin/blasts">Blasts</a>
+    <a href="/admin/reports">Reports</a>
+    <a href="/guard">Guard view</a>
+  </nav>
+  {% endif %}
+  <span class="spacer"></span>
+  <span class="whoami">{{ user.display_name }}</span>
+  {% if user.role == 'resident' %}
+  <a class="icon-btn" href="/resident/notifications" title="Notifications" aria-label="Notifications">{{ icon(i_bell) }}</a>
+  {% endif %}
+  <form method="post" action="/logout" class="inline">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <button type="submit" class="icon-btn" title="Sign out" aria-label="Sign out">{{ icon(i_exit) }}</button>
+  </form>
   {% endif %}
 </header>
 
-{% if flashes %}
-<div class="flashes">
-  {% for f in flashes %}
-  <div class="flash flash-{{ f.category }}">{{ f.message }}</div>
-  {% endfor %}
+<div class="shell">
+  {% if user and user.role == 'resident' %}
+  <aside class="sidebar">
+    {{ sideitem('/resident', 'Home', i_home) }}
+    {{ sideitem('/resident/account', 'Account', i_shield) }}
+    {{ sideitem('/resident/information', 'My Information', i_info) }}
+    {{ sideitem('/resident/vehicles', 'My Vehicles', i_car) }}
+    {{ sideitem('/resident/visitors/temporary', 'Temporary Visitors', i_person, '#1e88e5') }}
+    {{ sideitem('/resident/visitors/permanent', 'Permanent Visitors', i_person, '#43a047') }}
+    {{ sideitem('/resident/events', 'Events', i_cal) }}
+    {{ sideitem('/resident/visitors/denied', 'Denied Visitors', i_person, '#e53935') }}
+    {{ sideitem('/resident/history', 'Access History', i_clock) }}
+    {{ sideitem('/resident/directory', 'Community Directory', i_book) }}
+  </aside>
+  {% endif %}
+
+  <main>
+    {% if flashes %}
+    <div class="flashes">
+      {% for f in flashes %}
+      <div class="flash flash-{{ f.category }}">{{ f.message }}</div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+    <footer class="footer">
+      <span>Self-hosted visitor management — no per-month fees.</span>
+    </footer>
+  </main>
 </div>
-{% endif %}
-
-<main>
-{% block content %}{% endblock %}
-</main>
-
-<footer class="footer">
-  <span>Self-hosted visitor management — no per-month fees.</span>
-</footer>
 </body>
 </html>
