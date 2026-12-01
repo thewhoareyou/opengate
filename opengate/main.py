@@ -29,6 +29,7 @@ def create_app() -> FastAPI:
         secret_key=settings.secret_key,
         max_age=settings.session_max_age_days * 86400,
         same_site="lax",
+        https_only=settings.secure_cookies,
     )
 
     app.mount("/static", StaticFiles(directory=str(BASE_DIR / "opengate" / "static")), name="static")

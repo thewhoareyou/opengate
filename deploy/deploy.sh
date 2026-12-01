@@ -38,6 +38,7 @@ if [ ! -f /opt/ternbridge/opengate.env ]; then
         echo "OPENGATE_SECRET_KEY=$key"
         echo "OPENGATE_COMMUNITY_NAME=Our Community"
         echo "OPENGATE_BASE_URL=https://app.ternbridge.app"
+        echo "OPENGATE_SECURE_COOKIES=1"
         echo "TZ=America/New_York"
     } | sudo tee /opt/ternbridge/opengate.env >/dev/null
     sudo chmod 600 /opt/ternbridge/opengate.env
