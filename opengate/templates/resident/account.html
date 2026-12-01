@@ -105,6 +105,14 @@
     status.textContent = "This browser doesn't support push notifications — email notifications still work.";
     return;
   }
+  if (/SamsungBrowser/i.test(navigator.userAgent)) {
+    // Verified on a Galaxy (Samsung Internet 31): once the site is installed as an
+    // app from Samsung Internet, its notifications are silently dropped — even from
+    // a plain tab. Without the installed app, tab notifications display normally.
+    status.innerHTML = isStandalone
+      ? "<strong>Notifications don't appear in apps installed from Samsung Internet.</strong> Uninstall this app (long-press its icon \u2192 Uninstall), then either use this site in a normal Samsung Internet tab, or install it from <strong>Chrome</strong> (menu \u2192 Add to Home screen) and enable notifications there."
+      : "<strong>Samsung Internet:</strong> notifications work in a normal tab, but <strong>don't install this site as an app from Samsung Internet</strong> — installed copies silently drop alerts. To get an app icon, install from Chrome instead.";
+  }
   if (isIOS && !isStandalone) {
     status.innerHTML = "<strong>iPhone/iPad:</strong> first install the app — Share button → \u201cAdd to Home Screen\u201d — then open it from your home screen and return here to enable notifications.";
   }
@@ -161,6 +169,8 @@
     } catch (e) { d.worker_error = String(e.message || e); }
     const m = navigator.userAgent.match(/\(([^)]+)\)/);
     d.device = m ? m[1] : navigator.userAgent.slice(0, 60);
+    const b = navigator.userAgent.match(/(SamsungBrowser|Firefox|EdgA|OPR|Chrome)\/[\d]+/);
+    d.browser = b ? b[0] : "unknown";
     out.textContent = JSON.stringify(d, null, 1);
   }
 

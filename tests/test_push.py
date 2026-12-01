@@ -182,6 +182,7 @@ def test_push_receipt_logged_and_requires_login(client, caplog):
 def test_sw_reports_receipts_and_payload_has_id(client, monkeypatch):
     sw = client.get("/sw.js").text
     assert "/api/push/receipt" in sw and "show-failed" in sw
+    assert "notificationclose" in sw and "active-after-2s" in sw
     import pywebpush
 
     payloads = []

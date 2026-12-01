@@ -34,3 +34,18 @@ Run the app locally: `OPENGATE_DEV_MODE=1 .venv/bin/python run.py`
   `opengate/static/`.
 - Background notification tasks open their own DB session; never pass
   request-scoped sessions or ORM objects into them.
+
+## Web Push debugging (production)
+
+- Every send logs `webpush sent id=... endpoint=...<tail>`; the service worker posts
+  receipts (`received`, `shown`, `show-failed`, `active-after-2s`, `closed`) to
+  `/api/push/receipt`. Read them with:
+  `ssh ternbridge "sudo journalctl -u opengate --since '15 min ago' | grep -E 'webpush sent|push receipt'"`
+- `received` + `shown` with nothing visible on the phone = device/browser display problem,
+  not the server. Known case (verified via adb on a Galaxy, Samsung Internet 31): when the
+  site is installed as an app from Samsung Internet, `TinNotificationPlatformBridge`
+  logs displayNotification but never posts to Android — even from a plain tab. Without
+  the installed app, tab notifications work. Chrome-installed app works. Account page
+  warns Samsung users accordingly.
+- pywebpush gotchas already fixed: pass a `Vapid` object (not PEM bytes), and override the
+  default TTL 0 (`ttl=900`, `Urgency: high`).
