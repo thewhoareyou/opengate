@@ -210,6 +210,12 @@ def send_webpush(user_id: int, title: str, body: str, url: str = "/") -> int:
                     data=payload,
                     vapid_private_key=vapid,
                     vapid_claims={"sub": settings.vapid_contact},
+                    # pywebpush defaults to TTL 0 — "deliver immediately or discard",
+                    # which silently drops messages to dozing phones. Gate alerts are
+                    # time-critical: high urgency wakes the device, and a 15-minute
+                    # TTL allows brief unreachability without delivering stale news.
+                    ttl=900,
+                    headers={"Urgency": "high"},
                 )
                 sent += 1
             except WebPushException as exc:
