@@ -113,6 +113,14 @@ Layout: `opengate/` (app package: `models.py`, `routes/`, `templates/`, `static/
 `tests/`, `docs/`. Server-rendered Jinja + a pinch of vanilla JS — no build step,
 no JavaScript toolchain.
 
+## License
+
+Business Source License 1.1 — source-available, **not** open source. You may
+use it in production to run visitor management for a residential community
+for free; you may not sell it or offer it as a hosted/commercial service.
+Each version converts to the MIT license four years after its release. See
+[LICENSE](LICENSE) and [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Honest roadmap (not in this version)
 
 - Camera-based pass scanning in the browser (currently: scanner hardware or typing)
