@@ -160,3 +160,55 @@ def test_admin_dashboard_renders(client):
 def test_csv_export_guard_forbidden(client):
     login(client, "guard")
     assert client.get("/admin/export/visits.csv").status_code == 403
+
+
+def test_pass_type_toggle_disables(client):
+    login(client, "admin")
+    token = csrf(client, "/admin/pass-types")
+    with SessionLocal() as db:
+        from opengate.models import PassType
+        pt = db.scalar(select(PassType))
+        pt_id = pt.id
+    client.post(f"/admin/pass-types/{pt_id}/toggle", data={"_csrf": token})
+    with SessionLocal() as db:
+        from opengate.models import PassType
+        assert db.get(PassType, pt_id).active is False
+    client.post(f"/admin/pass-types/{pt_id}/toggle", data={"_csrf": token})
+    with SessionLocal() as db:
+        from opengate.models import PassType
+        assert db.get(PassType, pt_id).active is True
+
+
+def test_reset_password_generates_new_temp_password(client):
+    login(client, "admin")
+    token = csrf(client, "/admin/users")
+    with SessionLocal() as db:
+        target = db.scalar(select(User).where(User.username == "smith"))
+        old_hash = target.password_hash
+        target_id = target.id
+    resp = client.post(f"/admin/users/{target_id}/reset-password", data={"_csrf": token}, follow_redirects=True)
+    assert resp.status_code == 200
+    with SessionLocal() as db:
+        target = db.get(User, target_id)
+        assert target.password_hash != old_hash, "password must be rotated"
+    # the generated one-time password is shown once on the users page
+    assert "smith" in resp.text
+
+
+def test_toggle_user_disable_enable(client):
+    login(client, "admin")
+    token = csrf(client, "/admin/users")
+    with SessionLocal() as db:
+        target_id = db.scalar(select(User).where(User.username == "lee")).id
+    client.post(f"/admin/users/{target_id}/toggle", data={"_csrf": token})
+    with SessionLocal() as db:
+        assert db.get(User, target_id).active is False
+    # disabled user cannot log in
+    c2 = client
+    page = c2.get("/login")
+    t2 = csrf(client, "/login")
+    resp = c2.post("/login", data={"username": "lee", "password": "test-password-123", "_csrf": t2}, follow_redirects=False)
+    assert resp.status_code == 401
+    client.post(f"/admin/users/{target_id}/toggle", data={"_csrf": token})
+    with SessionLocal() as db:
+        assert db.get(User, target_id).active is True

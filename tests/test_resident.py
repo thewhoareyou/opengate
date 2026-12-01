@@ -293,3 +293,72 @@ def test_notifications_feed_renders(client):
     resp = client.get("/resident/notifications")
     assert "Feed Fred" in resp.text
     assert "was admitted at the gate" in resp.text
+
+
+def test_denied_visitors_page_renders(client):
+    login(client, "smith")
+    token = csrf(client, "/resident/visitors/denied")
+    client.post(
+        "/resident/visitors/add",
+        data={"kind": "denied", "name": "Banned Barry", "notes": "threatened guard", "_csrf": token},
+    )
+    resp = client.get("/resident/visitors/denied")
+    assert resp.status_code == 200
+    assert "Banned Barry" in resp.text
+
+
+def test_event_detail_add_guests_and_delete_event(client):
+    login(client, "smith")
+    token = csrf(client, "/resident/events")
+    client.post("/resident/events/add", data={"name": "Graduation", "guest_names": "Alice", "_csrf": token})
+    with SessionLocal() as db:
+        from opengate.models import Event
+        event = db.scalar(select(Event).where(Event.name == "Graduation"))
+        event_id = event.id
+    # detail page renders
+    resp = client.get(f"/resident/events/{event_id}")
+    assert resp.status_code == 200 and "Alice" in resp.text
+    # add more guests after creation
+    token = csrf(client, f"/resident/events/{event_id}")
+    client.post(f"/resident/events/{event_id}/guests/add", data={"guest_names": "Bob\nCarol", "_csrf": token})
+    with SessionLocal() as db:
+        names = [g.name for g in db.scalars(select(Guest).where(Guest.event_id == event_id)).all()]
+        assert "Bob" in names and "Carol" in names and "Alice" in names
+    # delete the event removes its guests
+    client.post(f"/resident/events/{event_id}/delete", data={"_csrf": token})
+    with SessionLocal() as db:
+        from opengate.models import Event
+        assert db.get(Event, event_id) is None
+        assert db.scalars(select(Guest).where(Guest.event_id == event_id)).all() == []
+
+
+def test_vehicle_delete(client):
+    login(client, "smith")
+    token = csrf(client, "/resident/vehicles")
+    client.post(
+        "/resident/vehicles/add",
+        data={"plate": "DEL-999", "make": "Honda", "model": "Civic", "_csrf": token},
+    )
+    with SessionLocal() as db:
+        from opengate.models import Vehicle
+        vid = db.scalar(select(Vehicle).where(Vehicle.plate == "DEL-999")).id
+    client.post(f"/resident/vehicles/{vid}/delete", data={"_csrf": token})
+    with SessionLocal() as db:
+        from opengate.models import Vehicle
+        assert db.get(Vehicle, vid) is None
+
+
+def test_cannot_delete_other_units_vehicle(client):
+    login(client, "lee")
+    token = csrf(client, "/resident/vehicles")
+    with SessionLocal() as db:
+        from opengate.models import Vehicle, Unit
+        smith_unit = db.scalar(select(Unit).where(Unit.label == "101 Oak Ln"))
+        foreign = Vehicle(unit_id=smith_unit.id, plate="FOREIGN1")
+        db.add(foreign)
+        db.commit()
+        fid = foreign.id
+    client.post(f"/resident/vehicles/{fid}/delete", data={"_csrf": token})
+    with SessionLocal() as db:
+        from opengate.models import Vehicle
+        assert db.get(Vehicle, fid) is not None, "cross-unit deletes must not succeed"

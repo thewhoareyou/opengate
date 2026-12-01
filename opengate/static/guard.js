@@ -78,6 +78,7 @@
       if (info.pets) hint += "\nPets: " + info.pets;
       if (info.resident_note) hint += "\nNote from resident: " + info.resident_note;
       if (info.directions) hint += "\nDirections: " + info.directions;
+      if (info.call_in_pins && info.call_in_pins.length) hint += "\nCall-in PIN: " + info.call_in_pins.join(", ");
     }
     fields.hint.textContent = hint;
     fields.hint.style.whiteSpace = "pre-line";
