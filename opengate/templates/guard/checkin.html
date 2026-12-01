@@ -84,7 +84,7 @@
   {% else %}<p class="muted">No entries yet today.</p>{% endif %}
 </div>
 
-<script src="/static/guard.js"></script>
+<script src="{{ asset('guard.js') }}"></script>
 <script>
 document.getElementById('create-pass-toggle').addEventListener('change', function () {
   document.getElementById('pass-type-row').style.display = this.checked ? 'block' : 'none';
