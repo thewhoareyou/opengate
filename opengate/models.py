@@ -254,6 +254,20 @@ class Contact(Base):
     unit: Mapped[Unit] = relationship()
 
 
+class PushSubscription(Base):
+    """A browser/device registered for Web Push notifications."""
+
+    __tablename__ = "push_subscriptions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    endpoint: Mapped[str] = mapped_column(Text, unique=True)  # browser push service URL
+    keys_json: Mapped[str] = mapped_column(Text)  # {"p256dh": ..., "auth": ...}
+    created_at: Mapped[datetime] = mapped_column(default=localnow)
+
+    user: Mapped[User] = relationship()
+
+
 class CommunitySettings(Base):
     """Single-row key/value store for community-wide feature lockdowns.
 

@@ -38,6 +38,16 @@ def create_app() -> FastAPI:
     def healthz():
         return {"ok": True}
 
+    @app.get("/sw.js")
+    def service_worker():
+        from fastapi.responses import FileResponse
+
+        return FileResponse(
+            str(BASE_DIR / "opengate" / "static" / "sw.js"),
+            media_type="application/javascript",
+            headers={"Cache-Control": "no-cache"},
+        )
+
     @app.get("/manifest.json")
     def pwa_manifest():
         """Installable-web-app manifest, named for the deployment's community."""
