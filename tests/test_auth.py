@@ -3,6 +3,12 @@
 from tests.conftest import PASSWORD, csrf, csrf_from, login
 
 
+def test_healthz(client):
+    resp = client.get("/healthz")
+    assert resp.status_code == 200
+    assert resp.json() == {"ok": True}
+
+
 def test_login_page_renders(client):
     resp = client.get("/login")
     assert resp.status_code == 200

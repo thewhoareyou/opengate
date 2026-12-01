@@ -1,0 +1,59 @@
+name: deploy
+
+# Runs after the test workflow goes green on main, or on manual dispatch.
+# PR → green tests → merge → this workflow is the only production path.
+on:
+  workflow_run:
+    workflows: ["tests"]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+          github.event.workflow_run.conclusion == 'success' }}
+    env:
+      TB_HOST: ${{ vars.TB_HOST }}
+      TB_USER: ${{ vars.TB_USER }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: install deploy key + pinned host key
+        run: |
+          install -m 700 -d ~/.ssh
+          install -m 600 /dev/stdin ~/.ssh/id_ed25519 <<'EOF'
+          ${{ secrets.TB_DEPLOY_KEY }}
+          EOF
+          install -m 600 /dev/stdin ~/.ssh/known_hosts <<'EOF'
+          ${{ secrets.TB_HOST_KEY }}
+          EOF
+
+      - name: deploy to VPS
+        run: deploy/deploy.sh "$TB_USER@$TB_HOST"
+
+      - name: health check
+        run: |
+          sleep 5
+          landing=$(curl -s -o /dev/null -w "%{http_code}" https://ternbridge.app/)
+          app=$(curl -s -o /dev/null -w "%{http_code}" https://app.ternbridge.app/healthz)
+          echo "landing -> $landing; app health -> $app"
+          [ "$landing" = "200" ]
+          [ "$app" = "200" ]
+
+      - name: tag release
+        run: |
+          git config user.email "ci@ternbridge"
+          git config user.name "ternbridge ci"
+          tag="v$(date -u +%Y.%m.%d)-r${{ github.run_number }}"
+          git tag "$tag"
+          git push origin "$tag"
+          echo "released $tag"

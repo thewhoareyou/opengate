@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="TernBridge visitor management for residents, guards, and community administrators.">
+  <title>TernBridge — Community visitor management</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #102027;
+      --muted: #52666f;
+      --line: #dce7ea;
+      --brand: #0c6f75;
+      --brand-dark: #084f54;
+      --wash: #eef7f6;
+      --card: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: #fbfdfd;
+      line-height: 1.55;
+    }
+    a { color: inherit; }
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 22px 24px;
+    }
+    .mark {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      font-size: 1.25rem;
+      text-decoration: none;
+    }
+    .mark svg { display: block; }
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+      padding: 11px 18px;
+      font-weight: 700;
+      text-decoration: none;
+      border: 1px solid transparent;
+    }
+    .button.primary { color: white; background: var(--brand); }
+    .button.primary:hover { background: var(--brand-dark); }
+    .button.secondary { color: var(--brand-dark); border-color: #bcd5d7; background: white; }
+    .hero {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 76px 24px 64px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(280px, 0.9fr);
+      gap: 48px;
+      align-items: center;
+    }
+    .eyebrow {
+      color: var(--brand);
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      font-size: 0.78rem;
+    }
+    h1 {
+      margin: 12px 0 18px;
+      font-size: clamp(2.6rem, 6vw, 5.2rem);
+      line-height: 0.96;
+      letter-spacing: -0.065em;
+    }
+    .hero p {
+      max-width: 650px;
+      color: var(--muted);
+      font-size: 1.2rem;
+      margin: 0 0 30px;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+    .gate-card {
+      background: linear-gradient(145deg, #0b676d, #083f45);
+      color: white;
+      border-radius: 28px;
+      padding: 28px;
+      box-shadow: 0 26px 60px rgba(8, 63, 69, 0.22);
+    }
+    .gate-card h2 { margin: 0 0 18px; font-size: 1rem; letter-spacing: 0.02em; }
+    .visit {
+      background: rgba(255,255,255,0.11);
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 18px;
+      padding: 16px;
+      margin-top: 12px;
+    }
+    .visit strong { display: block; }
+    .visit span { color: #cbe4e3; font-size: 0.92rem; }
+    .status {
+      display: inline-flex;
+      margin-top: 10px;
+      border-radius: 999px;
+      padding: 4px 10px;
+      background: #a9f0cf;
+      color: #073d2a;
+      font-size: 0.8rem;
+      font-weight: 800;
+    }
+    .features {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 34px 24px 70px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+    .feature {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      padding: 24px;
+    }
+    .feature h3 { margin: 0 0 8px; font-size: 1.15rem; }
+    .feature p { margin: 0; color: var(--muted); }
+    .access {
+      max-width: 1120px;
+      margin: 0 auto 70px;
+      padding: 0 24px;
+    }
+    .access-inner {
+      background: var(--wash);
+      border-radius: 26px;
+      padding: 32px;
+      display: flex;
+      justify-content: space-between;
+      gap: 24px;
+      align-items: center;
+    }
+    .access h2 { margin: 0 0 6px; letter-spacing: -0.03em; }
+    .access p { margin: 0; color: var(--muted); }
+    footer {
+      color: var(--muted);
+      text-align: center;
+      padding: 30px 24px 42px;
+      font-size: 0.92rem;
+    }
+    @media (max-width: 820px) {
+      .hero, .features { grid-template-columns: 1fr; }
+      .hero { padding-top: 44px; }
+      .access-inner { align-items: flex-start; flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="nav" aria-label="Main navigation">
+    <a class="mark" href="/" aria-label="TernBridge home">
+      <svg width="34" height="34" viewBox="0 0 34 34" role="img" aria-hidden="true">
+        <rect width="34" height="34" rx="9" fill="#0c6f75"></rect>
+        <path d="M8 22.5 17 7l9 15.5h-5.2L17 15.7l-3.8 6.8H8Z" fill="white"></path>
+        <path d="M13.5 25h7" stroke="white" stroke-width="2.4" stroke-linecap="round"></path>
+      </svg>
+      TernBridge
+    </a>
+    <a class="button secondary" href="https://app.ternbridge.app">Sign in</a>
+  </nav>
+
+  <main>
+    <section class="hero">
+      <div>
+        <div class="eyebrow">Community visitor management</div>
+        <h1>A smoother bridge between residents and the gate.</h1>
+        <p>
+          TernBridge gives residents a simple way to pre-authorize guests, gives guards
+          fast verification at the entrance, and gives administrators a clear record of
+          community access.
+        </p>
+        <div class="actions">
+          <a class="button primary" href="https://app.ternbridge.app">Open the app</a>
+          <a class="button secondary" href="#how-it-works">How it works</a>
+        </div>
+      </div>
+      <div class="gate-card" aria-label="Example guard verification card">
+        <h2>Guard verification</h2>
+        <div class="visit">
+          <strong>Alex Smith</strong>
+          <span>Guest of 101 Oak Ln · expected today</span>
+          <div class="status">Pre-authorized</div>
+        </div>
+        <div class="visit">
+          <strong>ABC123</strong>
+          <span>Silver Honda · registered vehicle</span>
+          <div class="status">Verified</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="features" id="how-it-works">
+      <article class="feature">
+        <h3>Residents plan ahead</h3>
+        <p>Add permanent or date-windowed guests, vehicles, and visit details without calling the gate.</p>
+      </article>
+      <article class="feature">
+        <h3>Guards verify quickly</h3>
+        <p>Search names, units, plates, or passes and admit pre-authorized visitors with an auditable record.</p>
+      </article>
+      <article class="feature">
+        <h3>Administrators stay in control</h3>
+        <p>Manage units, users, pass types, notifications, reports, imports, and exports from one place.</p>
+      </article>
+    </section>
+
+    <section class="access">
+      <div class="access-inner">
+        <div>
+          <h2>Need access?</h2>
+          <p>Resident, guard, and administrator accounts are issued by your community administrator.</p>
+        </div>
+        <a class="button primary" href="https://app.ternbridge.app">Go to sign-in</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Powered by OpenGate. Community data is hosted on dedicated infrastructure controlled for the community.
+  </footer>
+</body>
+</html>

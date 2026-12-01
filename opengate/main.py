@@ -33,6 +33,10 @@ def create_app() -> FastAPI:
 
     app.mount("/static", StaticFiles(directory=str(BASE_DIR / "opengate" / "static")), name="static")
 
+    @app.get("/healthz")
+    def healthz():
+        return {"ok": True}
+
     app.include_router(auth.router)
     app.include_router(resident.router)
     app.include_router(guard.router)
