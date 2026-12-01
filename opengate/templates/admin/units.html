@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Units</h1>
+
+<div class="card">
+  <h2>Add a unit</h2>
+  <form method="post" action="/admin/units/add" class="actions">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <input type="text" name="label" placeholder="e.g. 1042 Oak Ln" required style="width:20rem">
+    <button type="submit">Add unit</button>
+  </form>
+</div>
+
+{% for unit in units %}
+<div class="card">
+  <form method="post" action="/admin/units/{{ unit.id }}/edit">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <div class="grid2">
+      <div>
+        <label>Label</label>
+        <input type="text" name="label" value="{{ unit.label }}" required>
+        <label>Directions (printed on guest passes)</label>
+        <input type="text" name="directions" value="{{ unit.directions or '' }}">
+        <label>Secret word (verifies callers claiming this household)</label>
+        <input type="text" name="secret_word" value="{{ unit.secret_word or '' }}">
+      </div>
+      <div>
+        <label>Health info (e.g. elderly resident)</label>
+        <input type="text" name="health_info" value="{{ unit.health_info or '' }}">
+        <label>Emergency contact</label>
+        <input type="text" name="emergency_contact" value="{{ unit.emergency_contact or '' }}">
+        <label style="margin-top:1rem">
+          <input type="checkbox" name="active" value="yes" {% if unit.active %}checked{% endif %} style="width:auto">
+          Active
+        </label>
+      </div>
+    </div>
+    <div class="actions" style="margin-top:0.8rem">
+      <button type="submit" class="small">Save</button>
+      <span class="muted small">
+        {{ unit.residents | selectattr('active') | list | length }} resident(s) ·
+        {{ unit.guests | selectattr('active') | list | length }} active guest(s)
+      </span>
+    </div>
+  </form>
+</div>
+{% endfor %}
+{% endblock %}

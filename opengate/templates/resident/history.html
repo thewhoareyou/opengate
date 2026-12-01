@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Guest activity history</h1>
+<div class="card">
+  {% if visits %}
+  <table>
+    <tr><th>Visitor</th><th>Decision</th><th>Method</th><th>Plate</th><th>Time</th></tr>
+    {% for v in visits %}
+    <tr>
+      <td><strong>{{ v.visitor_name }}</strong>{% if v.notes %}<br><span class="muted small">{{ v.notes }}</span>{% endif %}</td>
+      <td>{% if v.decision == 'admitted' %}<span class="pill pill-ok">admitted</span>{% else %}<span class="pill pill-bad">denied</span>{% endif %}</td>
+      <td><span class="pill pill-muted">{{ v.method }}</span></td>
+      <td class="muted">{{ v.visitor_plate or '' }}</td>
+      <td class="muted small">{{ v.ts.strftime('%Y-%m-%d %H:%M') }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p class="muted small">Showing the most recent {{ visits|length }} entries.</p>
+  {% else %}<p class="muted">No visits recorded yet.</p>{% endif %}
+</div>
+{% endblock %}

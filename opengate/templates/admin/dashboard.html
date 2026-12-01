@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Admin dashboard</h1>
+
+<div class="stats">
+  <div class="stat"><div class="num">{{ stats.units }}</div><div class="lbl">Units</div></div>
+  <div class="stat"><div class="num">{{ stats.residents }}</div><div class="lbl">Residents</div></div>
+  <div class="stat"><div class="num">{{ stats.guards }}</div><div class="lbl">Guards</div></div>
+  <div class="stat"><div class="num">{{ stats.guests }}</div><div class="lbl">Active guests</div></div>
+  <div class="stat"><div class="num">{{ stats.entries_7d }}</div><div class="lbl">Entries (7 days)</div></div>
+  <div class="stat"><div class="num">{{ stats.active_passes }}</div><div class="lbl">Active passes</div></div>
+</div>
+
+<div class="card" style="margin-top:1.25rem">
+  <h2>Recent gate activity</h2>
+  {% if recent %}
+  <table>
+    <tr><th>Time</th><th>Visitor</th><th>Unit</th><th>Decision</th><th>Method</th></tr>
+    {% for v in recent %}
+    <tr>
+      <td class="muted small">{{ v.ts.strftime('%b %d %H:%M') }}</td>
+      <td><strong>{{ v.visitor_name }}</strong></td>
+      <td>{{ v.unit.label if v.unit else '—' }}</td>
+      <td>{% if v.decision == 'admitted' %}<span class="pill pill-ok">admitted</span>{% else %}<span class="pill pill-bad">denied</span>{% endif %}</td>
+      <td><span class="pill pill-muted">{{ v.method }}</span></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No activity yet.</p>{% endif %}
+</div>
+
+<div class="card">
+  <h2>Data export</h2>
+  <div class="actions">
+    <a class="btn secondary" href="/admin/export/visits.csv">visits.csv</a>
+    <a class="btn secondary" href="/admin/export/guests.csv">guests.csv</a>
+    <a class="btn secondary" href="/admin/export/directory.csv">directory.csv</a>
+  </div>
+  <p class="muted small">Everything in the system is exportable at any time — it's your data.
+     Full backup = one copy of the SQLite database file.</p>
+</div>
+{% endblock %}

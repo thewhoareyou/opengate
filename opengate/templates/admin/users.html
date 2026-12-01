@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Users</h1>
+
+{% if generated %}
+<div class="flash flash-warning" style="padding:1rem;border-radius:8px;margin-bottom:1rem">
+  <strong>Save this password now — it is shown once and never stored:</strong><br>
+  username <strong>{{ generated.username }}</strong> ·
+  password <code style="font-size:1.1rem">{{ generated.password }}</code>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Create an account</h2>
+  <form method="post" action="/admin/users/add">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <div class="grid2">
+      <div>
+        <label>Username</label>
+        <input type="text" name="username" required>
+        <label>Display name</label>
+        <input type="text" name="display_name" required>
+        <label>Role</label>
+        <select name="role" id="role-select">
+          <option value="resident">Resident</option>
+          <option value="guard">Guard</option>
+          <option value="admin">Admin</option>
+        </select>
+        <div id="unit-row">
+          <label>Unit (residents only)</label>
+          <select name="unit_id">
+            <option value="">— select —</option>
+            {% for u in units %}<option value="{{ u.id }}">{{ u.label }}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+      <div>
+        <label>Email</label>
+        <input type="email" name="email">
+        <label>Phone</label>
+        <input type="text" name="phone">
+        <p class="muted small">A random temporary password is generated and shown to you once —
+          hand it to the user and ask them to change it in Settings.</p>
+      </div>
+    </div>
+    <div style="margin-top:0.9rem"><button type="submit">Create account</button></div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Accounts</h2>
+  <table>
+    <tr><th>Name</th><th>Username</th><th>Role</th><th>Unit</th><th>Contact</th><th>Status</th><th></th></tr>
+    {% for u in users %}
+    <tr>
+      <td><strong>{{ u.display_name }}</strong></td>
+      <td>{{ u.username }}</td>
+      <td><span class="pill pill-muted">{{ u.role }}</span></td>
+      <td>{{ u.unit.label if u.unit else '—' }}</td>
+      <td class="small muted">{{ u.email or '' }}{% if u.email and u.phone %}<br>{% endif %}{{ u.phone or '' }}</td>
+      <td>{% if u.active %}<span class="pill pill-ok">active</span>{% else %}<span class="pill pill-bad">disabled</span>{% endif %}</td>
+      <td class="right actions">
+        <form class="inline" method="post" action="/admin/users/{{ u.id }}/reset-password"
+              onsubmit="return confirm('Generate a new password for {{ u.username }}?')">
+          <input type="hidden" name="_csrf" value="{{ csrf }}">
+          <button type="submit" class="small secondary">Reset password</button>
+        </form>
+        {% if u.id != user.id %}
+        <form class="inline" method="post" action="/admin/users/{{ u.id }}/toggle">
+          <input type="hidden" name="_csrf" value="{{ csrf }}">
+          <button type="submit" class="small {{ 'danger' if u.active else '' }}">{{ 'Disable' if u.active else 'Reactivate' }}</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+
+<script>
+document.getElementById('role-select').addEventListener('change', function () {
+  document.getElementById('unit-row').style.display = this.value === 'resident' ? 'block' : 'none';
+});
+</script>
+{% endblock %}

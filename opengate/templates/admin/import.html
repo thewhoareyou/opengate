@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Import residents</h1>
+
+{% if result %}
+<div class="card">
+  <h2>Import result</h2>
+  {% if result.errors %}
+    {% for e in result.errors %}<div class="flash flash-error">{{ e }}</div>{% endfor %}
+  {% endif %}
+  <p>Created <strong>{{ result.created_units }}</strong> unit(s) and
+     <strong>{{ result.created_users | length }}</strong> account(s).
+     Skipped {{ result.skipped | length }} row(s).</p>
+
+  {% if result.created_users %}
+  <div class="flash flash-warning">
+    <strong>Save these passwords now — they are shown once and never stored.</strong>
+    Copy this table or export it before leaving the page.
+  </div>
+  <table id="created-table">
+    <tr><th>Unit</th><th>Name</th><th>Username</th><th>Temporary password</th></tr>
+    {% for u in result.created_users %}
+    <tr>
+      <td>{{ u.unit }}</td>
+      <td>{{ u.name }}</td>
+      <td>{{ u.username }}</td>
+      <td><code>{{ u.password }}</code></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+
+  {% if result.skipped %}
+  <h3 style="margin-top:1rem">Skipped rows</h3>
+  <ul>{% for s in result.skipped %}<li class="muted small">{{ s }}</li>{% endfor %}</ul>
+  {% endif %}
+  <div style="margin-top:1rem"><a class="btn secondary" href="/admin/import">Import another file</a></div>
+</div>
+{% else %}
+<div class="card">
+  <h2>Upload a CSV</h2>
+  <p>Migrate your community in minutes. Export your resident list from Gatekey
+     (or any spreadsheet) as CSV with these columns — order doesn't matter,
+     only <code>unit</code> and <code>name</code> are required:</p>
+  <p><code>unit, name, email, phone, username</code></p>
+  <pre class="muted small" style="background:var(--bg);padding:0.8rem;border-radius:6px">unit,name,email,phone
+101 Oak Ln,Pat Smith,pat@example.com,555-0100
+101 Oak Ln,Chris Smith,chris@example.com,
+102 Oak Ln,Jordan Lee,,555-0142</pre>
+  <ul class="muted small">
+    <li>Missing units are created automatically.</li>
+    <li>Usernames are derived from names when omitted; duplicates get a suffix.</li>
+    <li>Each account gets a random temporary password, shown to you once.</li>
+    <li>Rows that collide with existing usernames are skipped, never overwritten.</li>
+  </ul>
+  <form method="post" action="/admin/import" enctype="multipart/form-data">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <input type="file" name="file" accept=".csv,text/csv" required>
+    <div style="margin-top:0.9rem"><button type="submit">Import</button></div>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

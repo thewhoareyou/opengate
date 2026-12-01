@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Pass types</h1>
+
+<div class="card">
+  <h2>Add a pass type</h2>
+  <form method="post" action="/admin/pass-types/add">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <div class="grid2">
+      <div>
+        <label>Name</label>
+        <input type="text" name="name" required placeholder="Guest Pass">
+        <label>Validity (hours)</label>
+        <input type="number" name="validity_hours" value="24" min="1" max="720">
+      </div>
+      <div>
+        <label>Printed text on pass (optional)</label>
+        <textarea name="pass_text" placeholder="Display on dashboard. Valid for the named visitor only."></textarea>
+      </div>
+    </div>
+    <div style="margin-top:0.9rem"><button type="submit">Add pass type</button></div>
+  </form>
+</div>
+
+<div class="card">
+  <table>
+    <tr><th>Name</th><th>Validity</th><th>Printed text</th><th>Status</th><th></th></tr>
+    {% for t in types %}
+    <tr>
+      <td><strong>{{ t.name }}</strong></td>
+      <td>{{ t.validity_hours }}h</td>
+      <td class="small muted">{{ t.pass_text or '' }}</td>
+      <td>{% if t.active %}<span class="pill pill-ok">active</span>{% else %}<span class="pill pill-muted">inactive</span>{% endif %}</td>
+      <td class="right">
+        <form class="inline" method="post" action="/admin/pass-types/{{ t.id }}/toggle">
+          <input type="hidden" name="_csrf" value="{{ csrf }}">
+          <button type="submit" class="small secondary">{{ 'Deactivate' if t.active else 'Reactivate' }}</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

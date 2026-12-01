@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Message blasts</h1>
+
+<div class="card">
+  <h2>Send a blast</h2>
+  <form method="post" action="/admin/blasts/send"
+        onsubmit="return confirm('Send this message to the selected audience?')">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <label>Audience</label>
+    <select name="audience">
+      <option value="residents">All active residents</option>
+      <option value="everyone">Everyone (residents, guards, admins)</option>
+    </select>
+    <label>Subject</label>
+    <input type="text" name="subject" required>
+    <label>Message</label>
+    <textarea name="body" required style="min-height:8rem"></textarea>
+    <div style="margin-top:0.9rem"><button type="submit">Send blast</button></div>
+  </form>
+  <p class="muted small">Delivered by email and/or ntfy push depending on each user's settings.
+     Users without any configured contact channel are counted as unreachable.</p>
+</div>
+
+<div class="card">
+  <h2>History</h2>
+  {% if blasts %}
+  <table>
+    <tr><th>Sent</th><th>Subject</th><th>Recipients</th><th>Unreachable</th></tr>
+    {% for b in blasts %}
+    <tr>
+      <td class="muted small">{{ b.sent_at.strftime('%Y-%m-%d %H:%M') }}</td>
+      <td><strong>{{ b.subject }}</strong><br><span class="muted small">{{ b.body[:120] }}{% if b.body|length > 120 %}…{% endif %}</span></td>
+      <td>{{ b.recipient_count }}</td>
+      <td>{{ b.failed_count }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No blasts sent yet.</p>{% endif %}
+</div>
+{% endblock %}

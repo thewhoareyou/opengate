@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Sign in — OpenGate{% endblock %}
+{% block content %}
+<div class="card login-card">
+  <h1>{{ community_name }}</h1>
+  <p class="muted">Sign in to the visitor management system.</p>
+  <form method="post" action="/login">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <input type="hidden" name="next" value="{{ request.query_params.get('next', '/') }}">
+    <label for="username">Username</label>
+    <input type="text" id="username" name="username" autocomplete="username" autofocus required>
+    <label for="password">Password</label>
+    <input type="password" id="password" name="password" autocomplete="current-password" required>
+    <div style="margin-top:1rem"><button type="submit" style="width:100%">Sign in</button></div>
+  </form>
+</div>
+{% endblock %}

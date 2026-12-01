@@ -1,0 +1,45 @@
+"""FastAPI application factory."""
+
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.sessions import SessionMiddleware
+
+from .config import BASE_DIR, settings
+from .db import init_db
+from .routes import admin, api, auth, guard, resident
+from .seed import bootstrap_if_empty
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    bootstrap_if_empty()
+    yield
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(title="OpenGate", docs_url=None, redoc_url=None, lifespan=lifespan)
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=settings.secret_key,
+        max_age=settings.session_max_age_days * 86400,
+        same_site="lax",
+    )
+
+    app.mount("/static", StaticFiles(directory=str(BASE_DIR / "opengate" / "static")), name="static")
+
+    app.include_router(auth.router)
+    app.include_router(resident.router)
+    app.include_router(guard.router)
+    app.include_router(admin.router)
+    app.include_router(api.router)
+
+    return app
+
+
+app = create_app()

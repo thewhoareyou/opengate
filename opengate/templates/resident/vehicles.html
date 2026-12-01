@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Vehicles</h1>
+
+<div class="card">
+  <h2>Register a vehicle</h2>
+  <form method="post" action="/resident/vehicles/add">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <div class="grid2">
+      <div>
+        <label>License plate</label>
+        <input type="text" name="plate" required placeholder="ABC123">
+      </div>
+      <div>
+        <label>Description (optional)</label>
+        <input type="text" name="description" placeholder="Silver Honda CR-V">
+      </div>
+    </div>
+    <div style="margin-top:0.9rem"><button type="submit">Add vehicle</button></div>
+  </form>
+  <p class="muted small">Decal and transponder numbers are assigned by the office — contact your admin if one is missing.</p>
+</div>
+
+<div class="card">
+  <h2>Your vehicles</h2>
+  {% if vehicles %}
+  <table>
+    <tr><th>Plate</th><th>Description</th><th>Decal</th><th>Transponder</th><th></th></tr>
+    {% for v in vehicles %}
+    <tr>
+      <td><strong>{{ v.plate }}</strong></td>
+      <td>{{ v.description or '' }}</td>
+      <td class="muted">{{ v.decal or '—' }}</td>
+      <td class="muted">{{ v.transponder or '—' }}</td>
+      <td class="right">
+        {% if v.active %}
+        <form class="inline" method="post" action="/resident/vehicles/{{ v.id }}/delete"
+              onsubmit="return confirm('Remove vehicle {{ v.plate }}?')">
+          <input type="hidden" name="_csrf" value="{{ csrf }}">
+          <button type="submit" class="small danger">Remove</button>
+        </form>
+        {% else %}<span class="pill pill-muted">removed</span>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No vehicles registered.</p>{% endif %}
+</div>
+{% endblock %}

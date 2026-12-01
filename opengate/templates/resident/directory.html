@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Community directory</h1>
+<div class="card">
+  <table>
+    <tr><th>Unit</th><th>Residents</th></tr>
+    {% for row in rows %}
+    <tr>
+      <td><strong>{{ row.unit.label }}</strong></td>
+      <td>
+        {% if row.residents %}
+          {% for r in row.residents %}
+            {{ r.display_name }}{% if r.phone %} — {{ r.phone }}{% endif %}<br>
+          {% endfor %}
+        {% else %}<span class="muted">—</span>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p class="muted small">Residents can opt out in Settings. Contact details are only visible to logged-in residents.</p>
+</div>
+{% endblock %}

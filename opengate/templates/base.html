@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}OpenGate — {{ community_name }}{% endblock %}</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><a href="/">OpenGate</a><span class="community">{{ community_name }}</span></div>
+  {% if user %}
+  <nav>
+    {% if user.role == 'resident' %}
+      <a href="/resident">Home</a>
+      <a href="/resident/guests">Guests</a>
+      <a href="/resident/vehicles">Vehicles</a>
+      <a href="/resident/history">History</a>
+      <a href="/resident/directory">Directory</a>
+      <a href="/resident/settings">Settings</a>
+    {% elif user.role == 'guard' %}
+      <a href="/guard">Check-in</a>
+      <a href="/guard/scan">Scan pass</a>
+      <a href="/guard/log">Daily log</a>
+    {% endif %}
+    {% if user.role == 'admin' %}
+      <a href="/admin">Dashboard</a>
+      <a href="/admin/units">Units</a>
+      <a href="/admin/users">Users</a>
+      <a href="/admin/import">Import</a>
+      <a href="/admin/pass-types">Pass types</a>
+      <a href="/admin/blasts">Blasts</a>
+      <a href="/admin/reports">Reports</a>
+      <a href="/guard">Guard view</a>
+    {% endif %}
+  </nav>
+  <div class="whoami">
+    <span>{{ user.display_name }}</span>
+    <form method="post" action="/logout" class="inline">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      <button type="submit" class="linkish">Log out</button>
+    </form>
+  </div>
+  {% endif %}
+</header>
+
+{% if flashes %}
+<div class="flashes">
+  {% for f in flashes %}
+  <div class="flash flash-{{ f.category }}">{{ f.message }}</div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<main>
+{% block content %}{% endblock %}
+</main>
+
+<footer class="footer">
+  <span>Self-hosted visitor management — no per-month fees.</span>
+</footer>
+</body>
+</html>
