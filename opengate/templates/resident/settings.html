@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Settings</h1>
+
+<div class="grid2">
+  <div class="card">
+    <h2>Contact &amp; notifications</h2>
+    <form method="post" action="/resident/settings">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      <label>Email</label>
+      <input type="email" name="email" value="{{ user.email or '' }}">
+      <label>Phone</label>
+      <input type="text" name="phone" value="{{ user.phone or '' }}">
+      <label style="margin-top:1rem">
+        <input type="checkbox" name="notify_email" value="yes" {% if user.notify_email %}checked{% endif %} style="width:auto">
+        Email me when a guest is admitted for my unit
+      </label>
+      <label>ntfy.sh topic (optional push notifications)</label>
+      <input type="text" name="ntfy_topic" value="{{ user.ntfy_topic or '' }}" placeholder="pick-a-long-random-topic-name">
+      <p class="muted small">Install the ntfy app on your phone, subscribe to the same topic name,
+        and you'll get instant push notifications when guests arrive. Free, no account needed.
+        Use a long random topic — anyone with the topic name can read it.</p>
+      <label>
+        <input type="checkbox" name="directory_opt_out" value="yes" {% if user.directory_opt_out %}checked{% endif %} style="width:auto">
+        Hide me from the community directory
+      </label>
+      <div style="margin-top:0.9rem"><button type="submit">Save settings</button></div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Change password</h2>
+    <form method="post" action="/resident/settings/password">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      <label>Current password</label>
+      <input type="password" name="current_password" autocomplete="current-password" required>
+      <label>New password (min 8 characters)</label>
+      <input type="password" name="new_password" autocomplete="new-password" minlength="8" required>
+      <div style="margin-top:0.9rem"><button type="submit">Change password</button></div>
+    </form>
+  </div>
+</div>
+{% endblock %}

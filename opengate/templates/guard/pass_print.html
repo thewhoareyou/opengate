@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="no-print actions" style="margin-bottom:1rem">
+  <button onclick="window.print()" class="bigbtn">Print pass</button>
+  <a class="btn secondary bigbtn" href="/guard">Back to check-in</a>
+  <form method="post" action="/guard/pass/{{ p.id }}/void" class="inline">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <button type="submit" class="danger bigbtn" onclick="return confirm('Void this pass?')">Void</button>
+  </form>
+</div>
+
+<div class="pass-sheet">
+  <div class="pass-title">{{ community_name }} — Visitor Pass</div>
+  {% if p.pass_type %}<div class="muted">{{ p.pass_type.name }}</div>{% endif %}
+
+  <table style="margin-top:0.8rem">
+    <tr><th>Visitor</th><td><strong>{{ p.visitor_name }}</strong></td></tr>
+    {% if p.visitor_plate %}<tr><th>Plate</th><td>{{ p.visitor_plate }}</td></tr>{% endif %}
+    <tr><th>Visiting</th><td>{{ p.unit.label }}</td></tr>
+    <tr><th>Issued</th><td>{{ p.created_at.strftime('%Y-%m-%d %H:%M') }}</td></tr>
+    {% if p.expires_at %}<tr><th>Expires</th><td><strong>{{ p.expires_at.strftime('%Y-%m-%d %H:%M') }}</strong></td></tr>{% endif %}
+  </table>
+
+  <div class="qr">{{ qr_svg | safe }}</div>
+  <div class="pass-code">{{ p.code }}</div>
+
+  {% if p.pass_type and p.pass_type.pass_text %}
+  <p class="small" style="margin-top:0.8rem">{{ p.pass_type.pass_text }}</p>
+  {% endif %}
+  {% if p.unit.directions %}
+  <p class="small"><strong>Directions:</strong> {{ p.unit.directions }}</p>
+  {% endif %}
+</div>
+
+<script>
+if (new URLSearchParams(location.search).get('print') !== '0') {
+  window.addEventListener('load', function () { window.print(); });
+}
+</script>
+{% endblock %}

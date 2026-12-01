@@ -1,0 +1,96 @@
+"""JSON endpoints backing the guard interface's typeahead search."""
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+
+from ..db import get_db
+from ..models import ROLE_RESIDENT, Guest, Unit, User, Vehicle
+from ..security import require_guard
+
+router = APIRouter(prefix="/api")
+
+
+def _like(term: str) -> str:
+    escaped = term.replace("%", "").replace("_", "").strip()
+    return f"%{escaped}%"
+
+
+@router.get("/search")
+def search(
+    q: str = Query("", min_length=0, max_length=80),
+    db: Session = Depends(get_db),
+    _guard=Depends(require_guard),
+):
+    term = q.strip()
+    if len(term) < 2:
+        return {"results": []}
+    pat = _like(term)
+    results = []
+
+    guests = db.scalars(
+        select(Guest).join(Unit).where(Guest.active, Guest.name.ilike(pat)).limit(8)
+    ).all()
+    for g in guests:
+        results.append(
+            {
+                "type": "guest",
+                "guest_id": g.id,
+                "unit_id": g.unit_id,
+                "visitor_name": g.name,
+                "label": g.name,
+                "sublabel": f"guest of {g.unit.label}" + ("" if g.is_authorized_now() else " — NOT currently authorized"),
+                "authorized": g.is_authorized_now(),
+            }
+        )
+
+    residents = db.scalars(
+        select(User)
+        .join(Unit, User.unit_id == Unit.id)
+        .where(User.role == ROLE_RESIDENT, User.active, User.display_name.ilike(pat))
+        .limit(5)
+    ).all()
+    for r in residents:
+        results.append(
+            {
+                "type": "resident",
+                "unit_id": r.unit_id,
+                "visitor_name": "",
+                "label": r.display_name,
+                "sublabel": f"resident, {r.unit.label if r.unit else ''}",
+                "authorized": True,
+            }
+        )
+
+    units = db.scalars(select(Unit).where(Unit.active, Unit.label.ilike(pat)).limit(5)).all()
+    for u in units:
+        results.append(
+            {
+                "type": "unit",
+                "unit_id": u.id,
+                "visitor_name": "",
+                "label": u.label,
+                "sublabel": "unit / address",
+                "authorized": True,
+            }
+        )
+
+    vehicles = db.scalars(
+        select(Vehicle).where(
+            Vehicle.active, or_(Vehicle.plate.ilike(pat), Vehicle.decal.ilike(pat))
+        ).limit(5)
+    ).all()
+    for v in vehicles:
+        results.append(
+            {
+                "type": "vehicle",
+                "unit_id": v.unit_id,
+                "visitor_name": "",
+                "label": f"{v.plate} — {v.description or 'vehicle'}",
+                "sublabel": f"registered to {v.unit.label}",
+                "authorized": True,
+                "plate": v.plate,
+            }
+        )
+
+    return {"results": results[:15]}

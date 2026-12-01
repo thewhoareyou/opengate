@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Guest list</h1>
+
+<div class="card">
+  <h2>Add a guest</h2>
+  <form method="post" action="/resident/guests/add">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <div class="grid2">
+      <div>
+        <label>Name</label>
+        <input type="text" name="name" required placeholder="e.g. Jamie Rivera">
+        <label>Type</label>
+        <select name="kind" id="kind-select">
+          <option value="temporary">Temporary — date window</option>
+          <option value="permanent">Permanent — always authorized</option>
+        </select>
+        <label>Notes (optional)</label>
+        <input type="text" name="notes" placeholder="e.g. dog walker, party guest">
+      </div>
+      <div id="window-fields">
+        <label>Valid from (optional)</label>
+        <input type="datetime-local" name="valid_from">
+        <label>Valid until (optional)</label>
+        <input type="datetime-local" name="valid_until">
+        <p class="muted small">Times are community local time. Leave blank for open-ended.</p>
+      </div>
+    </div>
+    <div style="margin-top:0.9rem"><button type="submit">Add guest</button></div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Your guests</h2>
+  {% if guests %}
+  <table>
+    <tr><th>Name</th><th>Status</th><th>Window</th><th>Notes</th><th></th></tr>
+    {% for g in guests %}
+    <tr>
+      <td><strong>{{ g.name }}</strong></td>
+      <td>
+        {% if not g.active %}<span class="pill pill-muted">inactive</span>
+        {% elif g.is_authorized_now(now) %}<span class="pill pill-ok">authorized</span>
+        {% else %}<span class="pill pill-warn">not in window</span>{% endif %}
+        <span class="pill pill-muted">{{ g.kind }}</span>
+      </td>
+      <td class="small muted">
+        {% if g.kind == 'permanent' %}always
+        {% else %}
+          {{ g.valid_from.strftime('%b %d %H:%M') if g.valid_from else 'any time' }} →
+          {{ g.valid_until.strftime('%b %d %H:%M') if g.valid_until else 'open-ended' }}
+        {% endif %}
+      </td>
+      <td class="small muted">{{ g.notes or '' }}</td>
+      <td class="right actions">
+        <form class="inline" method="post" action="/resident/guests/{{ g.id }}/toggle">
+          <input type="hidden" name="_csrf" value="{{ csrf }}">
+          <button type="submit" class="small secondary">{{ 'Deactivate' if g.active else 'Reactivate' }}</button>
+        </form>
+        <form class="inline" method="post" action="/resident/guests/{{ g.id }}/delete"
+              onsubmit="return confirm('Remove {{ g.name }} from your guest list?')">
+          <input type="hidden" name="_csrf" value="{{ csrf }}">
+          <button type="submit" class="small danger">Delete</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No guests yet. Add one above — the guard sees changes instantly.</p>{% endif %}
+</div>
+
+<script>
+document.getElementById('kind-select').addEventListener('change', function () {
+  document.getElementById('window-fields').style.opacity = this.value === 'permanent' ? 0.4 : 1;
+});
+</script>
+{% endblock %}

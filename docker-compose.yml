@@ -1,0 +1,22 @@
+services:
+  opengate:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      # generate with: python3 -c "import secrets; print(secrets.token_hex(32))"
+      OPENGATE_SECRET_KEY: ${OPENGATE_SECRET_KEY:?set it in .env - see .env.example}
+      OPENGATE_COMMUNITY_NAME: ${OPENGATE_COMMUNITY_NAME:-Our Community}
+      TZ: ${TZ:-America/New_York}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      NTFY_BASE_URL: ${NTFY_BASE_URL:-https://ntfy.sh}
+    volumes:
+      - opengate-data:/data
+    restart: unless-stopped
+
+volumes:
+  opengate-data:

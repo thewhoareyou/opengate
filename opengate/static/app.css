@@ -1,0 +1,150 @@
+:root {
+  --ink: #1c2530;
+  --muted: #63707e;
+  --line: #d8dee5;
+  --bg: #f4f6f8;
+  --card: #ffffff;
+  --accent: #1f6f4a;
+  --accent-ink: #ffffff;
+  --danger: #b3372f;
+  --warn-bg: #fff4d6;
+  --ok-bg: #e2f4e8;
+  --err-bg: #fbe3e1;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  line-height: 1.45;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 0.6rem 1.25rem;
+  background: var(--ink);
+  color: #fff;
+  flex-wrap: wrap;
+}
+.topbar .brand a { color: #fff; font-weight: 700; font-size: 1.15rem; text-decoration: none; }
+.topbar .community { color: #9fb0c1; margin-left: 0.6rem; font-size: 0.9rem; }
+.topbar nav { display: flex; gap: 0.25rem; flex-wrap: wrap; flex: 1; }
+.topbar nav a {
+  color: #cdd7e0; text-decoration: none; padding: 0.3rem 0.6rem;
+  border-radius: 6px; font-size: 0.92rem;
+}
+.topbar nav a:hover { background: rgba(255,255,255,0.12); color: #fff; }
+.whoami { display: flex; align-items: center; gap: 0.7rem; font-size: 0.9rem; color: #cdd7e0; }
+
+main { max-width: 1020px; margin: 1.5rem auto; padding: 0 1.25rem 3rem; }
+
+h1 { font-size: 1.45rem; margin: 0.4rem 0 1rem; }
+h2 { font-size: 1.12rem; margin: 0 0 0.7rem; }
+h3 { font-size: 1rem; margin: 0 0 0.5rem; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 1.1rem 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+@media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+
+table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+th, td { text-align: left; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; }
+tr:last-child td { border-bottom: none; }
+
+label { display: block; font-size: 0.85rem; color: var(--muted); margin: 0.7rem 0 0.2rem; }
+input[type=text], input[type=password], input[type=email], input[type=number],
+input[type=datetime-local], input[type=date], select, textarea {
+  width: 100%; padding: 0.5rem 0.6rem; border: 1px solid var(--line);
+  border-radius: 7px; font-size: 0.95rem; background: #fff; color: var(--ink);
+}
+textarea { min-height: 5rem; }
+input:focus, select:focus, textarea:focus { outline: 2px solid #9fc5e8; border-color: #6fa8dc; }
+
+button, .btn {
+  display: inline-block; background: var(--accent); color: var(--accent-ink);
+  border: none; padding: 0.5rem 1rem; border-radius: 7px; font-size: 0.92rem;
+  cursor: pointer; text-decoration: none;
+}
+button:hover, .btn:hover { filter: brightness(1.08); }
+button.secondary, .btn.secondary { background: #4a5a6a; }
+button.danger, .btn.danger { background: var(--danger); }
+button.small { padding: 0.25rem 0.6rem; font-size: 0.82rem; }
+button.linkish {
+  background: none; color: #cdd7e0; padding: 0; font-size: 0.9rem;
+  text-decoration: underline; border-radius: 0;
+}
+form.inline { display: inline; }
+
+.flashes { max-width: 1020px; margin: 1rem auto 0; padding: 0 1.25rem; }
+.flash { padding: 0.6rem 1rem; border-radius: 8px; margin-bottom: 0.5rem; font-size: 0.92rem; }
+.flash-info { background: #e3ecf7; }
+.flash-error { background: var(--err-bg); color: #6e1f1a; }
+.flash-warning { background: var(--warn-bg); }
+
+.pill { display: inline-block; padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
+.pill-ok { background: var(--ok-bg); color: #175c33; }
+.pill-bad { background: var(--err-bg); color: #6e1f1a; }
+.pill-warn { background: var(--warn-bg); color: #6d5a12; }
+.pill-muted { background: #e8ebef; color: var(--muted); }
+
+.muted { color: var(--muted); }
+.small { font-size: 0.85rem; }
+.right { text-align: right; }
+.actions { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+.stats { display: flex; gap: 1rem; flex-wrap: wrap; }
+.stat { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0.8rem 1.1rem; min-width: 8.5rem; }
+.stat .num { font-size: 1.6rem; font-weight: 700; }
+.stat .lbl { color: var(--muted); font-size: 0.82rem; }
+
+/* --- guard check-in --- */
+.searchbox { position: relative; }
+#search-input { font-size: 1.15rem; padding: 0.7rem 0.9rem; }
+#search-results {
+  position: absolute; z-index: 20; top: 100%; left: 0; right: 0;
+  background: #fff; border: 1px solid var(--line); border-radius: 0 0 8px 8px;
+  max-height: 20rem; overflow-y: auto; display: none;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+}
+#search-results .hit { padding: 0.55rem 0.9rem; cursor: pointer; display: flex; justify-content: space-between; gap: 1rem; }
+#search-results .hit:hover, #search-results .hit.active { background: #eef4fb; }
+#search-results .hit .sub { color: var(--muted); font-size: 0.82rem; }
+
+.bigbtn { font-size: 1.05rem; padding: 0.75rem 1.5rem; }
+.admit-btn { background: var(--accent); }
+.deny-btn { background: var(--danger); }
+
+.scan-result { text-align: center; padding: 1.6rem; border-radius: 10px; margin-bottom: 1.2rem; }
+.scan-result.ok { background: var(--ok-bg); border: 2px solid #2e7d4f; }
+.scan-result.bad { background: var(--err-bg); border: 2px solid var(--danger); }
+.scan-result h2 { font-size: 1.9rem; margin: 0 0 0.4rem; }
+#scan-input { font-size: 1.5rem; text-align: center; letter-spacing: 0.15em; text-transform: uppercase; }
+
+/* --- printable pass --- */
+.pass-sheet { background: #fff; border: 2px dashed #8896a4; border-radius: 10px; padding: 1.5rem; max-width: 26rem; margin: 0 auto; }
+.pass-sheet .pass-title { font-size: 1.3rem; font-weight: 700; }
+.pass-sheet .qr { text-align: center; margin: 1rem 0; }
+.pass-sheet .qr svg { width: 10rem; height: 10rem; }
+.pass-code { font-family: ui-monospace, Menlo, monospace; font-size: 1.3rem; letter-spacing: 0.25em; text-align: center; }
+
+@media print {
+  .topbar, .footer, .flashes, .no-print { display: none !important; }
+  body { background: #fff; }
+  main { margin: 0; max-width: none; }
+  .pass-sheet { border: 2px dashed #000; }
+}
+
+.footer { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 1rem; }
+
+.login-card { max-width: 24rem; margin: 3rem auto; }

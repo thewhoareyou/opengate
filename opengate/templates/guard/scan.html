@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Scan pass</h1>
+
+{% if result %}
+<div class="scan-result {{ 'ok' if result.ok else 'bad' }}">
+  <h2>{{ result.title }}</h2>
+  <p>{{ result.detail }}</p>
+  {% if result.p %}
+  <p class="muted small">
+    Issued {{ result.p.created_at.strftime('%b %d %H:%M') }}
+    {% if result.p.expires_at %} — expires {{ result.p.expires_at.strftime('%b %d %H:%M') }}{% endif %}
+  </p>
+  {% if result.ok %}
+  <form method="post" action="/guard/pass/{{ result.p.id }}/void" class="no-print" style="margin-top:0.6rem">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <button type="submit" class="small danger" onclick="return confirm('Void this pass? It will no longer scan valid.')">Void pass</button>
+  </form>
+  {% endif %}
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="card" style="max-width:32rem;margin-left:auto;margin-right:auto">
+  <form method="post" action="/guard/scan">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <label for="scan-input">Pass code — scan with a barcode scanner or type it</label>
+    <input type="text" id="scan-input" name="code" autocomplete="off" autocapitalize="characters"
+           maxlength="16" required placeholder="XXXXXXXX">
+    <div style="margin-top:0.9rem;text-align:center"><button type="submit" class="bigbtn">Validate pass</button></div>
+  </form>
+  <p class="muted small" style="margin-top:1rem">
+    USB/Bluetooth barcode scanners act like keyboards — point the scanner at the pass QR or barcode
+    and the code types itself. Valid passes admit the visitor and notify the resident automatically.
+  </p>
+</div>
+
+<script src="/static/guard.js"></script>
+{% endblock %}

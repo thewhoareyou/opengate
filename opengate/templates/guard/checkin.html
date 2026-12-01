@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Visitor check-in</h1>
+
+<div class="card">
+  <label for="search-input" style="margin-top:0">Search guests, residents, units, or plates</label>
+  <div class="searchbox">
+    <input type="text" id="search-input" autocomplete="off" placeholder="Start typing a name, unit, or plate…" autofocus>
+    <div id="search-results"></div>
+  </div>
+
+  <form method="post" action="/guard/admit" style="margin-top:1rem">
+    <input type="hidden" name="_csrf" value="{{ csrf }}">
+    <input type="hidden" name="guest_id" id="f-guest-id">
+
+    <div id="selection-hint" class="flash flash-info" style="display:block">No selection yet — search above or fill in manually.</div>
+
+    <div class="grid2">
+      <div>
+        <label>Visitor name</label>
+        <input type="text" name="visitor_name" id="f-visitor-name" required>
+        <label>Vehicle plate (optional)</label>
+        <input type="text" name="visitor_plate" id="f-visitor-plate">
+        <label>Notes (optional)</label>
+        <input type="text" name="notes">
+      </div>
+      <div>
+        <label>Unit / address (auto-filled by search)</label>
+        <select name="unit_id" id="f-unit-id" required>
+          <option value="">— select unit —</option>
+          {% for u in units %}
+          <option value="{{ u.id }}">{{ u.label }}</option>
+          {% endfor %}
+        </select>
+        <label style="margin-top:1rem">
+          <input type="checkbox" name="override" id="f-override" value="yes" style="width:auto">
+          Override — admit even though not pre-authorized (logged)
+        </label>
+        <label>
+          <input type="checkbox" name="create_pass" value="yes" style="width:auto" id="create-pass-toggle">
+          Print a pass after admitting
+        </label>
+        <div id="pass-type-row" style="display:none">
+          <label>Pass type</label>
+          <select name="pass_type_id">
+            {% for pt in pass_types %}
+            <option value="{{ pt.id }}">{{ pt.name }} ({{ pt.validity_hours }}h)</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="actions" style="margin-top:1.1rem">
+      <button type="submit" name="decision" value="admitted" class="bigbtn admit-btn">Admit</button>
+      <button type="submit" name="decision" value="denied" class="bigbtn deny-btn"
+              onclick="return confirm('Record a DENIED entry for this visitor?')">Deny</button>
+      <a class="btn secondary bigbtn" href="/guard/scan">Scan a pass instead</a>
+    </div>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Today's entries</h2>
+  {% if visits %}
+  <table>
+    <tr><th>Time</th><th>Visitor</th><th>Unit</th><th>Decision</th><th>Method</th></tr>
+    {% for v in visits %}
+    <tr>
+      <td class="muted small">{{ v.ts.strftime('%H:%M') }}</td>
+      <td><strong>{{ v.visitor_name }}</strong></td>
+      <td>{{ v.unit.label if v.unit else '—' }}</td>
+      <td>{% if v.decision == 'admitted' %}<span class="pill pill-ok">admitted</span>{% else %}<span class="pill pill-bad">denied</span>{% endif %}</td>
+      <td><span class="pill pill-muted">{{ v.method }}</span></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No entries yet today.</p>{% endif %}
+</div>
+
+<script src="/static/guard.js"></script>
+<script>
+document.getElementById('create-pass-toggle').addEventListener('change', function () {
+  document.getElementById('pass-type-row').style.display = this.checked ? 'block' : 'none';
+});
+</script>
+{% endblock %}

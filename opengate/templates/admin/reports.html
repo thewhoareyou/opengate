@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Reports — last 30 days</h1>
+
+<div class="card">
+  <h2>Admitted entries per day</h2>
+  {% if per_day %}
+  <table>
+    <tr><th>Date</th><th>Entries</th><th></th></tr>
+    {% for day, count in per_day %}
+    <tr>
+      <td>{{ day }}</td>
+      <td>{{ count }}</td>
+      <td style="width:60%">
+        <div style="background:var(--accent);height:0.8rem;border-radius:3px;width:{{ [count * 100 / (per_day | map(attribute=1) | max), 100] | min }}%"></div>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No entries in the last 30 days.</p>{% endif %}
+</div>
+
+<div class="grid2">
+  <div class="card">
+    <h2>Frequent visitors</h2>
+    {% if top_visitors %}
+    <table>
+      <tr><th>Visitor</th><th>Entries</th></tr>
+      {% for name, count in top_visitors %}
+      <tr><td>{{ name }}</td><td>{{ count }}</td></tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="muted">No data yet.</p>{% endif %}
+  </div>
+  <div class="card">
+    <h2>Busiest units</h2>
+    {% if by_unit %}
+    <table>
+      <tr><th>Unit</th><th>Entries</th></tr>
+      {% for label, count in by_unit %}
+      <tr><td>{{ label }}</td><td>{{ count }}</td></tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="muted">No data yet.</p>{% endif %}
+  </div>
+</div>
+{% endblock %}
