@@ -95,3 +95,26 @@ def test_disabled_user_cannot_login(client):
         data={"username": "smith", "password": PASSWORD, "_csrf": csrf_from(page.text)},
     )
     assert resp.status_code == 401
+
+
+def test_pwa_manifest_serves_community_name(client):
+    resp = client.get("/manifest.json")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "Test Community" in data["name"]
+    assert data["display"] == "standalone"
+    assert len(data["icons"]) == 2
+
+
+def test_pwa_icons_exist(client):
+    for path in ["/static/icons/icon-192.png", "/static/icons/icon-512.png", "/static/icons/apple-touch-icon.png"]:
+        resp = client.get(path)
+        assert resp.status_code == 200
+        assert resp.content[:4] == b"\x89PNG", "icons must be valid PNGs"
+
+
+def test_head_has_install_tags(client):
+    resp = client.get("/login")
+    assert 'rel="manifest"' in resp.text
+    assert "apple-touch-icon" in resp.text
+    assert "theme-color" in resp.text
