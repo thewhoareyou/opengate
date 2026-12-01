@@ -122,3 +122,42 @@ def test_sw_has_no_caching(client):
     """Regression guard: the service worker must never implement response caching."""
     sw = client.get("/sw.js").text
     assert "caches.open" not in sw and "cache.add" not in sw
+
+
+def test_vapid_key_passed_as_vapid_object(client, monkeypatch):
+    """Regression: webpush() crashes on raw PEM bytes — it falls through to
+    Vapid.from_string() which calls .encode() on them. The key must arrive as
+    a Vapid instance, which pywebpush uses directly. Mocks in the other tests
+    replace webpush entirely, so they can't see this contract."""
+    from py_vapid import Vapid01
+
+    login(client, "smith")
+    assert _subscribe(client).json()["ok"] is True
+    captured = {}
+
+    def spy_webpush(**kwargs):
+        captured.update(kwargs)
+        return None
+
+    import pywebpush
+    monkeypatch.setattr(pywebpush, "webpush", spy_webpush)
+    # send_webpush imports webpush inside the function — patch at source module
+    monkeypatch.setattr("pywebpush.webpush", spy_webpush)
+    with SessionLocal() as db:
+        smith_id = db.scalar(select(User).where(User.username == "smith")).id
+    notif.send_webpush(smith_id, "t", "b")
+    assert isinstance(captured.get("vapid_private_key"), Vapid01), (
+        f"key passed as {type(captured.get('vapid_private_key'))} — pywebpush will crash on it"
+    )
+
+
+def test_stored_pem_roundtrips_into_signing_vapid(client):
+    """The PEM material stored in the DB must load into a signing Vapid object."""
+    from py_vapid import Vapid, Vapid01
+    from opengate.pushkeys import get_or_create_keypair
+
+    with SessionLocal() as db:
+        priv_pem, pub_b64 = get_or_create_keypair(db)
+    v = Vapid.from_pem(priv_pem)
+    assert isinstance(v, Vapid01)
+    assert v.sign({"sub": "mailto:x@example.com", "aud": "https://push.example.com"})

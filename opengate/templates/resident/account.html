@@ -120,11 +120,19 @@
     }
   }
 
+  function withTimeout(promise, ms, label) {
+    return Promise.race([
+      promise,
+      new Promise((_, rej) => setTimeout(() => rej(new Error(label + " timed out — the browser never answered. Try reloading the page; if it persists, tell your admin exactly this message.")), ms)),
+    ]);
+  }
+
   btn.addEventListener("click", async function () {
     btn.disabled = true;
     try {
-      const existing = await currentSub();
+      const existing = await withTimeout(currentSub(), 8000, "Checking existing subscription");
       if (existing) {
+        status.textContent = "Removing subscription from this device…";
         await existing.unsubscribe();
         await fetch("/api/push/unsubscribe", {
           method: "POST", headers: {"Content-Type": "application/json"},
@@ -135,30 +143,38 @@
         status.textContent = "Push disabled on this device.";
         return;
       }
-      const reg = await navigator.serviceWorker.register("/sw.js");
-      const perm = await Notification.requestPermission();
+      status.textContent = "Step 1 of 4: registering the notification worker…";
+      const reg = await withTimeout(navigator.serviceWorker.register("/sw.js"), 10000, "Step 1 (worker registration)");
+      status.textContent = "Step 2 of 4: asking for notification permission…";
+      const perm = await withTimeout(Notification.requestPermission(), 30000, "Step 2 (permission prompt)");
       if (perm !== "granted") {
-        status.textContent = "Notification permission was not granted — check your browser/system settings.";
+        status.textContent = "Notification permission was not granted (got \u201c" + perm + "\u201d). On iPhone: Settings → Notifications → find the app. Then try again.";
         return;
       }
+      status.textContent = "Step 3 of 4: subscribing with the push service…";
       const keyResp = await fetch("/api/push/public-key");
       const keyData = await keyResp.json();
-      const sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlB64ToUint8Array(keyData.publicKey),
-      });
+      const sub = await withTimeout(
+        reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlB64ToUint8Array(keyData.publicKey),
+        }),
+        15000,
+        "Step 3 (push subscription)"
+      );
+      status.textContent = "Step 4 of 4: saving to the server…";
       const subJson = sub.toJSON();
       subJson.csrf = csrf;
       const resp = await fetch("/api/push/subscribe", {
         method: "POST", headers: {"Content-Type": "application/json"},
         body: JSON.stringify(subJson),
       });
-      if (!resp.ok) throw new Error("server rejected subscription");
+      if (!resp.ok) throw new Error("server rejected subscription (HTTP " + resp.status + ")");
       btn.textContent = "Disable push on this device";
       btn.className = "small";
-      status.textContent = "Push notifications are enabled on this device.";
+      status.textContent = "Push notifications are enabled on this device — use Send a test alert below to prove it.";
     } catch (e) {
-      status.textContent = "Could not enable push: " + e.message;
+      status.textContent = "Could not enable push — " + e.message;
     } finally {
       btn.disabled = false;
     }
