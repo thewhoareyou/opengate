@@ -25,8 +25,8 @@ stop paying the subscription.
 | Pass scanning | +$20/mo | included (any $25 USB scanner, or type the code) |
 | Admin (users, pass types, reports, exports) | yes | yes |
 | Email blasts | yes | yes |
-| Push notifications on guest arrival | yes (their app) | yes (free ntfy app — no app store approval, no accounts) |
-| SMS notifications | yes | no — SMS costs money per message; email + ntfy are free |
+| Push notifications on guest arrival | yes (their app) | yes — Web Push direct to the installed home-screen app, no third-party service |
+| SMS notifications | yes | no — SMS costs money per message; Web Push + email are free and arguably better |
 | Native mobile apps | yes | no — mobile web works in any phone browser |
 | RFID/transponder hardware integration | yes | no — decals/transponders are tracked as records, not scanned |
 | Driver's license imaging | yes | no |
@@ -47,7 +47,7 @@ fees."* These were the judgment calls — change what doesn't fit:
 3. **QR passes replace barcode passes**, and validation works with any
    keyboard-wedge USB/Bluetooth scanner or plain typed codes — no camera-scanning
    app needed (roadmap item).
-4. **Free beats features for notifications**: SMTP email and ntfy.sh push. No SMS.
+4. **Free beats features for notifications**: SMTP email and direct Web Push. No SMS.
 5. **SQLite, single container, one file to back up.** An HOA has no DevOps.
 6. **Times are server-local.** Set `TZ` to the community timezone and everything
    (pass windows, logs, notifications) is in that timezone.
@@ -97,7 +97,7 @@ turns a Gatekey/spreadsheet export into resident accounts in minutes.
   pass types, community email/push blasts, reports, CSV exports, and CSV import.
 
 Notifications: on admission, residents are notified by email (any SMTP — a free
-Gmail app password works) and/or free Web Push. Both are optional and
+Gmail app password works) and/or Web Push. Both are optional and
 fail-soft: a misconfigured server never blocks the gate line.
 
 ## Security notes
@@ -132,7 +132,7 @@ Each version converts to the MIT license four years after its release. See
 
 ## Honest roadmap (not in this version)
 
-- SMS/text-message notifications — the one channel with hard ongoing cost (Twilio et al.); email and ntfy push are free
+- SMS/text-message notifications — the one channel with hard ongoing cost (Twilio et al.); Web Push and email are free
 - Camera-based pass scanning in the browser (currently: scanner hardware or typing)
 - Kiosk mode (self-service visitor tablet)
 - Telephone entry integration (e.g. Twilio "dial 9 to open") — costs money, needs hardware analysis
