@@ -138,22 +138,54 @@ button.small { padding: 0.25rem 0.6rem; font-size: 0.82rem; }
 
 .footer { margin-top: 2.5rem; color: var(--muted); font-size: 0.8rem; }
 
-/* ---- responsive: sidebar becomes a horizontal strip ---- */
+/* ---- responsive: nav becomes a hamburger-toggled vertical drawer ---- */
+#nav-toggle { display: none; }
+.nav-backdrop { display: none; }
+
 @media (max-width: 860px) {
-  .shell { flex-direction: column; }
+  #nav-toggle { display: inline-flex; }
+  .shell { display: block; }
   .sidebar {
-    width: 100%;
+    position: fixed;
+    top: 52px;
+    left: 0;
+    bottom: 0;
+    width: min(300px, 84vw);
+    z-index: 40;
+    transform: translateX(-105%);
+    transition: transform 0.18s ease-out;
+    overflow-y: auto;
+    display: block;
     min-height: 0;
-    display: flex;
-    overflow-x: auto;
-    padding: 0.4rem 0.6rem;
-    border-right: none;
-    border-bottom: 1px solid var(--line);
+    padding: 0.7rem 0.8rem;
+    border-right: 1px solid var(--line);
+    box-shadow: 4px 0 18px rgba(0, 0, 0, 0.18);
   }
-  .side-link { flex: none; padding: 0.45rem 0.7rem; margin-bottom: 0; font-size: 0.9rem; }
-  .side-link .icon { width: 18px; height: 18px; }
+  body.nav-open .sidebar { transform: translateX(0); }
+  .nav-backdrop {
+    display: block;
+    position: fixed;
+    top: 52px;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(20, 30, 40, 0.4);
+    z-index: 35;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s;
+  }
+  body.nav-open .nav-backdrop { opacity: 1; pointer-events: auto; }
+  .side-link { padding: 0.68rem 0.8rem; margin-bottom: 0.12rem; font-size: 1rem; }
+  .side-link .icon { width: 21px; height: 21px; }
+  .topnav { display: none; }
   main { padding: 1rem 0.9rem 2rem; }
   .topbar .community { display: none; }
+}
+
+/* guard/admin keep their horizontal topnav on desktop; their sidebar is mobile-only */
+@media (min-width: 861px) {
+  .sidebar.mobile-only { display: none; }
 }
 
 .pill { display: inline-block; padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
@@ -202,7 +234,7 @@ button.small { padding: 0.25rem 0.6rem; font-size: 0.82rem; }
 .pass-code { font-family: ui-monospace, Menlo, monospace; font-size: 1.3rem; letter-spacing: 0.25em; text-align: center; }
 
 @media print {
-  .topbar, .footer, .flashes, .no-print { display: none !important; }
+  .topbar, .footer, .flashes, .no-print, .sidebar, .nav-backdrop { display: none !important; }
   body { background: #fff; }
   main { margin: 0; max-width: none; }
   .pass-sheet { border: 2px dashed #000; }
