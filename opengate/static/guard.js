@@ -66,7 +66,15 @@
     let hint = item.label + " — " + item.sublabel;
     if (item.type === "guest" && item.authorized) hint += " ✓ pre-authorized";
     if (item.type === "guest" && !item.authorized) hint += " — NOT currently authorized, override required";
+    if (item.unit_info) {
+      const info = item.unit_info;
+      if (info.secret_word) hint += "\nSecret word: " + info.secret_word;
+      if (info.health_info) hint += "\nHealth info: " + info.health_info;
+      if (info.emergency_contact) hint += "\nEmergency contact: " + info.emergency_contact;
+      if (info.directions) hint += "\nDirections: " + info.directions;
+    }
     fields.hint.textContent = hint;
+    fields.hint.style.whiteSpace = "pre-line";
     fields.hint.className = item.authorized === false ? "flash flash-error" : "flash flash-info";
     if (item.authorized === false && fields.override) fields.override.checked = false;
     fields.name.focus();

@@ -33,6 +33,20 @@ def test_search_api_flags_unauthorized_guest(client):
     assert "NOT" in hit["sublabel"]
 
 
+def test_search_includes_unit_verification_details(client):
+    """Guards see secret word / health / emergency info when a hit is selected."""
+    login(client, "guard")
+    with SessionLocal() as db:
+        unit = db.scalar(select(Unit).where(Unit.label == "101 Oak Ln"))
+        unit.secret_word = "opal"
+        unit.emergency_contact = "Pat 555-0199"
+        db.commit()
+    hits = client.get("/api/search?q=alex").json()["results"]
+    hit = next(h for h in hits if h["type"] == "guest")
+    assert hit["unit_info"]["secret_word"] == "opal"
+    assert hit["unit_info"]["emergency_contact"] == "Pat 555-0199"
+
+
 def test_search_api_finds_plate_and_unit(client):
     login(client, "guard")
     plate_hits = client.get("/api/search?q=abc123").json()["results"]

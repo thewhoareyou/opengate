@@ -11,6 +11,17 @@ from ..security import require_guard
 router = APIRouter(prefix="/api")
 
 
+def _unit_info(unit: Unit) -> dict:
+    """Verification details the guard may need when someone is at the gate."""
+    return {
+        "label": unit.label,
+        "secret_word": unit.secret_word or "",
+        "health_info": unit.health_info or "",
+        "emergency_contact": unit.emergency_contact or "",
+        "directions": unit.directions or "",
+    }
+
+
 def _like(term: str) -> str:
     escaped = term.replace("%", "").replace("_", "").strip()
     return f"%{escaped}%"
@@ -41,6 +52,7 @@ def search(
                 "label": g.name,
                 "sublabel": f"guest of {g.unit.label}" + ("" if g.is_authorized_now() else " — NOT currently authorized"),
                 "authorized": g.is_authorized_now(),
+                "unit_info": _unit_info(g.unit),
             }
         )
 
@@ -59,6 +71,7 @@ def search(
                 "label": r.display_name,
                 "sublabel": f"resident, {r.unit.label if r.unit else ''}",
                 "authorized": True,
+                "unit_info": _unit_info(r.unit) if r.unit else None,
             }
         )
 
@@ -72,6 +85,7 @@ def search(
                 "label": u.label,
                 "sublabel": "unit / address",
                 "authorized": True,
+                "unit_info": _unit_info(u),
             }
         )
 
@@ -90,6 +104,7 @@ def search(
                 "sublabel": f"registered to {v.unit.label}",
                 "authorized": True,
                 "plate": v.plate,
+                "unit_info": _unit_info(v.unit),
             }
         )
 
