@@ -188,6 +188,41 @@ button.small { padding: 0.25rem 0.6rem; font-size: 0.82rem; }
   .sidebar.mobile-only { display: none; }
 }
 
+/* resident bottom tab bar — thumb-reachable quick actions on phones */
+.tabbar { display: none; }
+@media (max-width: 860px) {
+  .tabbar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 34;
+    background: var(--card);
+    border-top: 1px solid var(--line);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .tabbar .tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 7px 2px 6px;
+    font: inherit;
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--muted);
+    text-decoration: none;
+    background: none;
+    border: none;
+    cursor: pointer;
+  }
+  .tabbar .tab .icon { width: 22px; height: 22px; }
+  .tabbar .tab.active { color: var(--blue); }
+  main { padding-bottom: 4.6rem; }
+}
+
 .pill { display: inline-block; padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
 .pill-ok { background: var(--ok-bg); color: #175c33; }
 .pill-bad { background: var(--err-bg); color: #6e1f1a; }
@@ -234,7 +269,7 @@ button.small { padding: 0.25rem 0.6rem; font-size: 0.82rem; }
 .pass-code { font-family: ui-monospace, Menlo, monospace; font-size: 1.3rem; letter-spacing: 0.25em; text-align: center; }
 
 @media print {
-  .topbar, .footer, .flashes, .no-print, .sidebar, .nav-backdrop { display: none !important; }
+  .topbar, .footer, .flashes, .no-print, .sidebar, .nav-backdrop, .tabbar { display: none !important; }
   body { background: #fff; }
   main { margin: 0; max-width: none; }
   .pass-sheet { border: 2px dashed #000; }
