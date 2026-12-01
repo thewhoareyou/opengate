@@ -185,6 +185,7 @@ def send_webpush(user_id: int, title: str, body: str, url: str = "/") -> int:
     """
     import json
 
+    from py_vapid import Vapid
     from pywebpush import WebPushException, webpush
     from sqlalchemy import select
 
@@ -197,6 +198,9 @@ def send_webpush(user_id: int, title: str, body: str, url: str = "/") -> int:
         if not subs:
             return 0
         priv_pem, _pub = get_or_create_keypair(db)
+        # webpush() isinstance-checks the key as a Vapid object; passing raw PEM
+        # bytes falls through to Vapid.from_string() which crashes on them.
+        vapid = Vapid.from_pem(priv_pem)
         payload = json.dumps({"title": title, "body": body, "url": url})
         sent = 0
         for sub in subs:
@@ -204,7 +208,7 @@ def send_webpush(user_id: int, title: str, body: str, url: str = "/") -> int:
                 webpush(
                     subscription_info={"endpoint": sub.endpoint, "keys": json.loads(sub.keys_json)},
                     data=payload,
-                    vapid_private_key=priv_pem,
+                    vapid_private_key=vapid,
                     vapid_claims={"sub": settings.vapid_contact},
                 )
                 sent += 1
