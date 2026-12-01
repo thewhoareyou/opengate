@@ -61,6 +61,31 @@ def logout(request: Request, csrf: str = Form("", alias="_csrf")):
     return RedirectResponse("/login", status_code=303)
 
 
+def _get_app_url(request: Request) -> str:
+    from ..config import settings
+
+    base = settings.public_base_url or str(request.base_url).rstrip("/")
+    return f"{base}/get-app"
+
+
+@router.get("/get-app")
+def get_app(request: Request, user: Optional[User] = Depends(get_current_user)):
+    """Public install guide: detects the phone/browser and shows one next step."""
+    from ..qrcodes import qr_svg
+
+    url = _get_app_url(request)
+    return render(request, "get_app.html", user=user, app_url=url, qr=qr_svg(url, box_size=6))
+
+
+@router.get("/get-app/flyer")
+def get_app_flyer(request: Request):
+    """Printable one-page flyer with a QR code, for mailboxes and the clubhouse."""
+    from ..qrcodes import qr_svg
+
+    url = _get_app_url(request)
+    return render(request, "get_app_flyer.html", app_url=url, qr=qr_svg(url, box_size=10))
+
+
 @router.get("/change-password")
 def change_password_form(request: Request, user: User = Depends(get_current_user)):
     if not user:

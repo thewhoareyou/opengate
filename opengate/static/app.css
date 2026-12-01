@@ -243,3 +243,13 @@ button.small { padding: 0.25rem 0.6rem; font-size: 0.82rem; }
 .footer { text-align: center; color: var(--muted); font-size: 0.8rem; padding: 1rem; }
 
 .login-card { max-width: 24rem; margin: 3rem auto; }
+
+/* --- get-the-app page --- */
+.getapp { max-width: 32rem; margin: 1.5rem auto; text-align: center; }
+.getapp h1 { font-size: 1.6rem; }
+.ga-big { display: block; width: 100%; font-size: 1.2rem; padding: 1rem; margin: 1rem 0 0.5rem; text-align: center; }
+.ga-steps { text-align: left; font-size: 1.1rem; line-height: 1.6; padding-left: 1.4rem; margin: 1rem 0; }
+.ga-steps li { margin-bottom: 0.6rem; }
+.ga-share { width: 22px; height: 22px; vertical-align: -4px; color: var(--blue); }
+.ga-qr svg { width: 220px; height: 220px; }
+.ga-help { margin-top: 1.5rem; }
