@@ -97,7 +97,7 @@ turns a Gatekey/spreadsheet export into resident accounts in minutes.
   pass types, community email/push blasts, reports, CSV exports, and CSV import.
 
 Notifications: on admission, residents are notified by email (any SMTP — a free
-Gmail app password works) and/or free ntfy.sh push. Both are optional and
+Gmail app password works) and/or free Web Push. Both are optional and
 fail-soft: a misconfigured server never blocks the gate line.
 
 ## Security notes

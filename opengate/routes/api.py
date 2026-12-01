@@ -1,12 +1,15 @@
 """JSON endpoints backing the guard interface's typeahead search."""
 
-from fastapi import APIRouter, Depends, Query
+import json
+
+from fastapi import APIRouter, Depends, Query, Request
+from pydantic import BaseModel
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..models import ROLE_RESIDENT, Guest, Unit, User, Vehicle
-from ..security import require_guard
+from ..models import ROLE_RESIDENT, Guest, PushSubscription, Unit, User, Vehicle
+from ..security import require_guard, require_user, verify_csrf
 
 router = APIRouter(prefix="/api")
 
@@ -127,3 +130,55 @@ def search(
         )
 
     return {"results": results[:15]}
+
+
+# ---------- web push subscription management ----------
+
+@router.get("/push/public-key")
+def push_public_key(db: Session = Depends(get_db), _user=Depends(require_user)):
+    """The VAPID public key browsers subscribe with. Not secret — public by design."""
+    from ..pushkeys import get_or_create_keypair
+
+    _priv, pub_b64 = get_or_create_keypair(db)
+    return {"publicKey": pub_b64}
+
+
+class PushSubscriptionIn(BaseModel):
+    endpoint: str
+    keys: dict
+    csrf: str = ""
+
+
+@router.post("/push/subscribe")
+def push_subscribe(
+    request: Request,
+    payload: PushSubscriptionIn,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_user),
+):
+    verify_csrf(request, payload.csrf)
+    if not payload.endpoint.startswith("https://") or "p256dh" not in payload.keys:
+        return {"ok": False}
+    existing = db.scalar(select(PushSubscription).where(PushSubscription.endpoint == payload.endpoint))
+    if existing:
+        existing.user_id = user.id  # same browser, possibly a different login — re-own it
+        existing.keys_json = json.dumps(payload.keys)
+    else:
+        db.add(PushSubscription(user_id=user.id, endpoint=payload.endpoint, keys_json=json.dumps(payload.keys)))
+    db.commit()
+    return {"ok": True}
+
+
+@router.post("/push/unsubscribe")
+def push_unsubscribe(
+    request: Request,
+    payload: PushSubscriptionIn,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_user),
+):
+    verify_csrf(request, payload.csrf)
+    sub = db.scalar(select(PushSubscription).where(PushSubscription.endpoint == payload.endpoint))
+    if sub and sub.user_id == user.id:
+        db.delete(sub)
+        db.commit()
+    return {"ok": True}

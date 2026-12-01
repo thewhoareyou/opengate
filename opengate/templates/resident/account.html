@@ -41,10 +41,16 @@
         <input type="checkbox" name="notify_email" value="yes" {% if user.notify_email %}checked{% endif %} style="width:auto">
         Email me when a visitor is admitted for my household
       </label>
-      <label>ntfy.sh topic (optional push notifications)</label>
-      <input type="text" name="ntfy_topic" value="{{ user.ntfy_topic or '' }}" placeholder="pick-a-long-random-topic">
-      <p class="muted small">Install the free ntfy app, subscribe to the same topic, get instant push
-         notifications when visitors arrive. Use a long random topic name — it's read-only public.</p>
+      <label>Push notifications</label>
+      <div id="push-block">
+        <button type="button" id="push-enable" class="small secondary">Enable push notifications on this device</button>
+        <p class="muted small" id="push-status">Instant alerts on this phone/computer when visitors arrive — no app store, no extra service.</p>
+      </div>
+      <details style="margin-top:0.5rem">
+        <summary class="muted small" style="cursor:pointer">Advanced: ntfy.sh topic instead</summary>
+        <input type="text" name="ntfy_topic" value="{{ user.ntfy_topic or '' }}" placeholder="pick-a-long-random-topic" style="margin-top:0.4rem">
+        <p class="muted small">Alternative for power users: the free ntfy app subscribed to a shared random topic name.</p>
+      </details>
       <label>
         <input type="checkbox" name="directory_opt_out" value="yes" {% if user.directory_opt_out %}checked{% endif %} style="width:auto">
         Hide me from the community directory
@@ -65,4 +71,95 @@
     </form>
   </div>
 </div>
+
+<script>
+(function () {
+  const btn = document.getElementById("push-enable");
+  const status = document.getElementById("push-status");
+  if (!btn) return;
+  const csrf = document.querySelector('input[name="_csrf"]').value;
+
+  function urlB64ToUint8Array(base64String) {
+    const padding = "=".repeat((4 - base64String.length % 4) % 4);
+    const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    const rawData = atob(base64);
+    return Uint8Array.from(rawData, c => c.charCodeAt(0));
+  }
+
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isStandalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+    btn.style.display = "none";
+    status.textContent = "This browser doesn't support push notifications — email notifications still work.";
+    return;
+  }
+  if (isIOS && !isStandalone) {
+    status.innerHTML = "<strong>iPhone/iPad:</strong> first install the app — Share button → \u201cAdd to Home Screen\u201d — then open it from your home screen and return here to enable notifications.";
+  }
+
+  async function currentSub() {
+    try {
+      const reg = await navigator.serviceWorker.getRegistration("/");
+      return reg ? await reg.pushManager.getSubscription() : null;
+    } catch (e) { return null; }
+  }
+
+  async function refresh() {
+    const sub = await currentSub();
+    if (sub) {
+      btn.textContent = "Disable push on this device";
+      btn.className = "small";
+      status.textContent = "Push notifications are enabled on this device.";
+    }
+  }
+
+  btn.addEventListener("click", async function () {
+    btn.disabled = true;
+    try {
+      const existing = await currentSub();
+      if (existing) {
+        await existing.unsubscribe();
+        await fetch("/api/push/unsubscribe", {
+          method: "POST", headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({endpoint: existing.endpoint, keys: {}, csrf: csrf}),
+        });
+        btn.textContent = "Enable push notifications on this device";
+        btn.className = "small secondary";
+        status.textContent = "Push disabled on this device.";
+        return;
+      }
+      const reg = await navigator.serviceWorker.register("/sw.js");
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") {
+        status.textContent = "Notification permission was not granted — check your browser/system settings.";
+        return;
+      }
+      const keyResp = await fetch("/api/push/public-key");
+      const keyData = await keyResp.json();
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlB64ToUint8Array(keyData.publicKey),
+      });
+      const subJson = sub.toJSON();
+      subJson.csrf = csrf;
+      const resp = await fetch("/api/push/subscribe", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(subJson),
+      });
+      if (!resp.ok) throw new Error("server rejected subscription");
+      btn.textContent = "Disable push on this device";
+      btn.className = "small";
+      status.textContent = "Push notifications are enabled on this device.";
+    } catch (e) {
+      status.textContent = "Could not enable push: " + e.message;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  refresh();
+})();
+</script>
 {% endblock %}

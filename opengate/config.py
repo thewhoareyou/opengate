@@ -44,6 +44,9 @@ class Settings:
         self.smtp_password = os.environ.get("SMTP_PASSWORD", "")
         self.smtp_from = os.environ.get("SMTP_FROM", self.smtp_user)
 
+        # VAPID contact for web push (required by the protocol; any mailto works)
+        self.vapid_contact = os.environ.get("OPENGATE_VAPID_CONTACT", "mailto:admin@opengate.local")
+
         # ntfy.sh push notifications (optional). Residents pick their own topics.
         self.ntfy_base_url = os.environ.get("NTFY_BASE_URL", "https://ntfy.sh").rstrip("/")
 

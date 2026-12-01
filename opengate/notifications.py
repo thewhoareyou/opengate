@@ -120,6 +120,9 @@ def notify_arrival(visit_id: int) -> None:
                 ).all()
                 override_emails = [c.value for c in contacts]
 
+    for resident in residents:
+        send_webpush(resident.id, subject, body.strip(), url="/resident/notifications")
+
     if override_emails:
         for email in override_emails:
             send_email(email, subject, body)
@@ -172,6 +175,48 @@ def send_pass_email(to: str, visitor_name: str, unit_label: str, code: str, expi
     except Exception:
         log.exception("failed to send e-pass to %s", to)
         return False
+
+
+def send_webpush(user_id: int, title: str, body: str, url: str = "/") -> int:
+    """Send a Web Push notification to every device a user has registered.
+
+    Returns the number of devices reached. Dead subscriptions (uninstalled app,
+    expired registration) are pruned automatically. Fail-soft per device.
+    """
+    import json
+
+    from pywebpush import WebPushException, webpush
+    from sqlalchemy import select
+
+    from .db import SessionLocal
+    from .models import PushSubscription
+    from .pushkeys import get_or_create_keypair
+
+    with SessionLocal() as db:
+        subs = db.scalars(select(PushSubscription).where(PushSubscription.user_id == user_id)).all()
+        if not subs:
+            return 0
+        priv_pem, _pub = get_or_create_keypair(db)
+        payload = json.dumps({"title": title, "body": body, "url": url})
+        sent = 0
+        for sub in subs:
+            try:
+                webpush(
+                    subscription_info={"endpoint": sub.endpoint, "keys": json.loads(sub.keys_json)},
+                    data=payload,
+                    vapid_private_key=priv_pem,
+                    vapid_claims={"sub": settings.vapid_contact},
+                )
+                sent += 1
+            except WebPushException as exc:
+                status = getattr(exc.response, "status_code", None)
+                if status in (404, 410):
+                    db.delete(sub)  # device is gone for good — stop trying
+                log.warning("webpush to user %s failed (%s)", user_id, status or exc)
+            except Exception:
+                log.exception("webpush to user %s failed", user_id)
+        db.commit()
+        return sent
 
 
 def send_blast(users: list[User], subject: str, body: str) -> tuple[int, int]:
