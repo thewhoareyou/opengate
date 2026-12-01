@@ -27,11 +27,28 @@ self.addEventListener("push", function (event) {
         data: { url: data.url || "/" },
       });
     }).then(function () {
-      return receipt(data.id, "shown");
+      shownAt[data.id] = Date.now();
+      return receipt(data.id, "shown").then(function () {
+        // Is it still active a moment later? Distinguishes "Android hides it"
+        // (still active) from "something cancelled it" (gone, close fired).
+        return new Promise(function (r) { setTimeout(r, 2000); });
+      }).then(function () {
+        return self.registration.getNotifications();
+      }).then(function (list) {
+        return receipt(data.id, "active-after-2s", String(list.length) + " active");
+      });
     }, function (err) {
       return receipt(data.id, "show-failed", String(err && err.message || err));
     })
   );
+});
+
+const shownAt = {};
+
+self.addEventListener("notificationclose", function (event) {
+  const id = event.notification.tag || "";
+  const ms = shownAt[id] ? Date.now() - shownAt[id] : -1;
+  event.waitUntil(receipt(id, "closed", "after " + ms + "ms"));
 });
 
 self.addEventListener("notificationclick", function (event) {
