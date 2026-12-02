@@ -16,6 +16,7 @@
   <table style="margin-top:0.8rem">
     <tr><th>Visitor</th><td><strong>{{ p.visitor_name }}</strong></td></tr>
     {% if p.visitor_plate %}<tr><th>Plate</th><td>{{ p.visitor_plate }}</td></tr>{% endif %}
+    {% if p.visitor_license %}<tr><th>License</th><td>{{ p.visitor_license }}</td></tr>{% endif %}
     <tr><th>Visiting</th><td>{{ p.unit.label }}</td></tr>
     <tr><th>Issued</th><td>{{ p.created_at.strftime('%Y-%m-%d %H:%M') }}</td></tr>
     {% if p.expires_at %}<tr><th>Expires</th><td><strong>{{ p.expires_at.strftime('%Y-%m-%d %H:%M') }}</strong></td></tr>{% endif %}

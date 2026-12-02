@@ -68,6 +68,7 @@ def admit(
     guest_id: str = Form(""),
     visitor_name: str = Form(...),
     visitor_plate: str = Form(""),
+    visitor_license: str = Form(""),
     decision: str = Form(DECISION_ADMITTED),
     notes: str = Form(""),
     override: Optional[str] = Form(None),
@@ -115,6 +116,7 @@ def admit(
             kind="temporary",
             valid_until=end_of_today,
             plate=visitor_plate.strip().upper() or None,
+            license_number=visitor_license.strip() or None,
             visitor_email=visitor_email.strip() or None,
         )
         db.add(guest)
@@ -133,6 +135,7 @@ def admit(
         method=method,
         visitor_name=visitor_name,
         visitor_plate=visitor_plate.strip().upper() or None,
+        visitor_license=visitor_license.strip() or None,
         notes=notes.strip() or None,
     )
     db.add(visit)
@@ -163,6 +166,7 @@ def admit(
             guest_id=guest.id if guest else None,
             visitor_name=visitor_name,
             visitor_plate=visitor_plate.strip().upper() or None,
+            visitor_license=visitor_license.strip() or None,
             pass_type_id=ptype.id if ptype else None,
             created_by_id=user.id,
             expires_at=expiry,
@@ -260,6 +264,7 @@ def scan_submit(
         method=METHOD_PASS,
         visitor_name=entry_pass.visitor_name,
         visitor_plate=entry_pass.visitor_plate,
+        visitor_license=entry_pass.visitor_license,
     )
     db.add(visit)
     db.commit()

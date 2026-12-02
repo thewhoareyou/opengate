@@ -304,6 +304,7 @@ class EntryPass(Base):
     guest_id: Mapped[Optional[int]] = mapped_column(ForeignKey("guests.id"))
     visitor_name: Mapped[str] = mapped_column(String(120))
     visitor_plate: Mapped[Optional[str]] = mapped_column(String(20))
+    visitor_license: Mapped[Optional[str]] = mapped_column(String(40))
     pass_type_id: Mapped[Optional[int]] = mapped_column(ForeignKey("pass_types.id"))
     created_by_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(default=localnow)
@@ -338,6 +339,7 @@ class Visit(Base):
     method: Mapped[str] = mapped_column(String(20))  # preauthorized / pass / override / manual
     visitor_name: Mapped[str] = mapped_column(String(120))
     visitor_plate: Mapped[Optional[str]] = mapped_column(String(20))
+    visitor_license: Mapped[Optional[str]] = mapped_column(String(40))
     notes: Mapped[Optional[str]] = mapped_column(Text)
 
     unit: Mapped[Optional[Unit]] = relationship()

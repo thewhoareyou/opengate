@@ -20,7 +20,7 @@
       <td>{{ v.unit.label if v.unit else '—' }}</td>
       <td>{% if v.decision == 'admitted' %}<span class="pill pill-ok">admitted</span>{% else %}<span class="pill pill-bad">denied</span>{% endif %}</td>
       <td><span class="pill pill-muted">{{ v.method }}</span></td>
-      <td class="muted">{{ v.visitor_plate or '' }}</td>
+      <td class="muted">{{ v.visitor_plate or '' }}{% if v.visitor_license %}<br><span class="small" title="Driver license">DL {{ v.visitor_license }}</span>{% endif %}</td>
       <td class="muted small">{{ v.notes or '' }}</td>
     </tr>
     {% endfor %}
