@@ -321,6 +321,35 @@ def test_gate_add_creates_visitor_record(client):
         assert visit.guest_id == guest.id
 
 
+def test_driver_license_captured_through_admission(client):
+    """DL keyed at the gate lands on the visit, the gate-added guest, and the printed pass."""
+    login(client, "guard")
+    unit_id, _ = _ids()
+    token = csrf(client, "/guard")
+    resp = client.post(
+        "/guard/admit",
+        data={
+            "unit_id": str(unit_id),
+            "guest_id": "",
+            "visitor_name": "License Larry",
+            "visitor_license": "D242050404000",
+            "decision": "admitted",
+            "add_to_list": "yes",
+            "create_pass": "yes",
+            "_csrf": token,
+        },
+        follow_redirects=False,
+    )
+    assert resp.status_code == 303
+    with SessionLocal() as db:
+        visit = db.scalar(select(Visit).where(Visit.visitor_name == "License Larry"))
+        assert visit.visitor_license == "D242050404000", "visit log must carry the license number"
+        guest = db.scalar(select(Guest).where(Guest.name == "License Larry"))
+        assert guest.license_number == "D242050404000", "gate-added guest record must carry it too"
+        ep = db.scalar(select(EntryPass).where(EntryPass.visitor_name == "License Larry"))
+        assert ep is not None and ep.visitor_license == "D242050404000", "printed pass must carry it"
+
+
 def test_add_to_list_not_checked_still_requires_override(client):
     login(client, "guard")
     unit_id, _ = _ids()
